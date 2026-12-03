@@ -83,6 +83,7 @@ const Register: React.FC = () => {
           </button>
         </form>
         <GoogleSignIn />
+        <p className="mt-3 text-center text-xs text-gray-400">بإنشاء حساب أنت توافق على <Link to="/privacy" className="underline hover:text-primary-600">سياسة الخصوصية</Link></p>
         <p className="text-sm mt-5 text-gray-600 dark:text-gray-300">
           لديك حساب؟ <Link to="/login" className="text-primary-600 font-semibold">سجل الدخول</Link>
         </p>

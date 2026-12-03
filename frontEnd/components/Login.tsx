@@ -55,6 +55,7 @@ const Login: React.FC = () => {
           </button>
         </form>
         <GoogleSignIn redirectTo={from} />
+        <p className="mt-3 text-center text-xs text-gray-400">بتسجيل الدخول أنت توافق على <Link to="/privacy" className="underline hover:text-primary-600">سياسة الخصوصية</Link></p>
         <p className="text-sm mt-5 text-gray-600 dark:text-gray-300">
           ليس لديك حساب؟ <Link to="/register" className="text-primary-600 font-semibold">سجل الآن</Link>
         </p>

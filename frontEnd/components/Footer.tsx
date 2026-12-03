@@ -41,6 +41,7 @@ const Footer: React.FC = () => {
               <li><button onClick={() => scrollToSection('portfolio')} className="hover:text-primary-500 transition-colors bg-transparent border-none cursor-pointer">المتجر</button></li>
               <li><button onClick={() => scrollToSection('chat')} className="hover:text-primary-500 transition-colors bg-transparent border-none cursor-pointer">المساعد الذكي</button></li>
               <li><Link to="/contact" className="hover:text-primary-500 transition-colors">تواصل معنا</Link></li>
+              <li><Link to="/privacy" className="hover:text-primary-500 transition-colors">سياسة الخصوصية</Link></li>
             </ul>
           </div>
 

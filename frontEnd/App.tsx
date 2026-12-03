@@ -20,6 +20,7 @@ import { AuthProvider, useAuth } from './context/AuthContext';
 const CategoryPage = lazy(() => import('./components/CategoryPage'));
 const ProductPage = lazy(() => import('./components/ProductPage'));
 const QuotePage = lazy(() => import('./components/QuotePage'));
+const PrivacyPage = lazy(() => import('./components/PrivacyPage'));
 const ReviewForm = lazy(() => import('./components/ReviewForm'));
 const Login = lazy(() => import('./components/Login'));
 const Register = lazy(() => import('./components/Register'));
@@ -123,6 +124,7 @@ function App() {
                     <Route path="/add-review" element={<ReviewForm />} />
                     <Route path="/favorites" element={<FavoritesPage />} />
                     <Route path="/contact" element={<QuotePage />} />
+                    <Route path="/privacy" element={<PrivacyPage />} />
                     <Route path="/quote" element={<QuoteRedirect />} />
                     <Route path="/portfolio/:categoryId" element={<CategoryPage />} />
                     <Route path="/project/:id" element={<ProductPage />} />
