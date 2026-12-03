@@ -87,6 +87,14 @@ cd /var/www/khfdesign/backEnd && npm run admin:email -- Engkhaledfathy.khf@gmail
 
 بعدها عدّل `ADMIN_EMAIL` في `.env` إلى نفس البريد، ثم أعد تشغيل الخادم. كلمة المرور تبقى كما هي.
 
+### جعل حساب موجود مديراً (مثل حساب سجّل عبر Google)
+
+```bash
+cd /var/www/khfdesign/backEnd && npm run admin:grant -- name@gmail.com
+```
+
+ملاحظة: عند تشغيل الخادم، إذا كان `ADMIN_EMAIL` يطابق حساباً مرتبطاً بـ Google يُرقّى تلقائياً إلى مدير.
+
 ### تخزين الصور والملفات
 
 كل الملفات تُحفظ على السيرفر في المجلد `UPLOADS_DIR`:

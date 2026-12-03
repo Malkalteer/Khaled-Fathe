@@ -9,7 +9,21 @@ module.exports = async () => {
 
   const email = normalizeEmail(process.env.ADMIN_EMAIL);
   const existing = await User.findOne({ email });
-  if (existing) return;
+
+  if (existing) {
+    if (existing.isAdmin) return;
+    // حساب موجود بنفس البريد لكنه عميل عادي:
+    // نرقّيه فقط إذا ثبتت ملكية البريد عبر Google (البريد موثّق من Google)
+    if (existing.googleId) {
+      existing.isAdmin = true;
+      existing.refreshTokens = []; // يسجّل الدخول من جديد ليحصل على صلاحيات المدير
+      await existing.save();
+      console.log(`تمت ترقية الحساب ${email} إلى مدير (مرتبط بحساب Google)`);
+    } else {
+      console.warn(`تنبيه: البريد ${email} مستخدم في حساب عميل عادي. لجعله مديراً شغّل: npm run admin:grant -- ${process.env.ADMIN_EMAIL}`);
+    }
+    return;
+  }
 
   const password = await bcrypt.hash(process.env.ADMIN_PASSWORD, 12);
   await User.create({
