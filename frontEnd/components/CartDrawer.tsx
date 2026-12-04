@@ -1,7 +1,7 @@
 import React, { useEffect } from 'react';
 import { Minus, Plus, ShoppingCart, Trash2, X } from 'lucide-react';
 import { useCart } from '../context/CartContext';
-import { whatsappLink } from '../lib/whatsapp';
+import { buildOrderMessage, whatsappLink } from '../lib/whatsapp';
 import { formatPrice } from '../lib/format';
 
 export const CartDrawer: React.FC = () => {
@@ -17,16 +17,7 @@ export const CartDrawer: React.FC = () => {
 
   const handleWhatsAppCheckout = () => {
     if (cart.length === 0) return;
-    let message = 'مرحباً مهندس خالد 👋\nأرغب في شراء المنتجات التالية:\n\n';
-    cart.forEach((item, index) => {
-      message += `🔹 *${index + 1}. ${item.title}*\n`;
-      if (item.code) message += `   • كود المنتج: ${item.code}\n`;
-      if (item.category) message += `   • القسم: ${item.category}\n`;
-      message += `   • الكمية: ${item.quantity}\n`;
-      message += `   • السعر: ${formatPrice(item.price)}\n\n`;
-    });
-    if (total > 0) message += `💰 *الإجمالي: ${formatPrice(total)}*${hasUnpriced ? ' + منتجات سعرها عند الطلب' : ''}\n\n`;
-    message += 'أرجو تأكيد الطلب وطريقة الدفع والتوصيل.\nشكراً لك!';
+    const message = buildOrderMessage(cart, total);
     window.open(whatsappLink(message), '_blank', 'noopener');
   };
 

@@ -5,7 +5,7 @@ import { CheckCircle2, FileUp, Loader2, MessageCircle, X } from 'lucide-react';
 import { api, Project } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { SITE_URL } from '../lib/config';
-import { whatsappLink } from '../lib/whatsapp';
+import { GREETING, whatsappLink } from '../lib/whatsapp';
 
 const ACCEPT = '.dxf,.stl,.dwg,.svg,.pdf,.step,.stp,.obj,.ai,.eps,.png,.jpg,.jpeg';
 const MAX_MB = 25;
@@ -92,7 +92,7 @@ const QuotePage: React.FC = () => {
         <p className="mt-2 text-gray-600 dark:text-gray-400">راسلنا مباشرة على واتساب، أو اترك رسالتك (ويمكنك إرفاق ملف تصميم) وسنرد عليك قريباً.</p>
 
         <a
-          href={whatsappLink('مرحباً مهندس خالد 👋\nأريد الاستفسار عن ')}
+          href={whatsappLink(`${GREETING}\nأريد الاستفسار عن `)}
           target="_blank"
           rel="noopener noreferrer"
           className="mt-6 flex items-center justify-center gap-2 rounded-xl bg-green-600 py-3.5 text-lg font-bold text-white shadow-lg shadow-green-600/20 transition hover:bg-green-700"
