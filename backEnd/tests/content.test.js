@@ -146,3 +146,46 @@ describe('category order', () => {
     expect((await request(app).get('/api/categories')).body.map((x) => x.name)).toEqual(['د', 'أ', 'ج', 'ب']);
   });
 });
+
+describe('discounts', () => {
+  const base = (cat) => ({ title: 'باب', code: 'S-1', images: ['https://img.test/p.jpg'], category: String(cat._id), price: 200 });
+  const hours = (h) => new Date(Date.now() + h * 3600 * 1000).toISOString();
+
+  test('active discount shows final price; validation rules', async () => {
+    const cat = await Category.create({ name: 'أبواب', image: 'https://img.test/c.jpg' });
+    const admin = await login(await createUser({ isAdmin: true }));
+    expect((await admin.post('/api/projects').send({ ...base(cat), salePrice: 250, saleEnd: hours(24) })).status).toBe(400);
+    expect((await admin.post('/api/projects').send({ ...base(cat), salePrice: 150 })).status).toBe(400);
+    expect((await admin.post('/api/projects').send({ ...base(cat), price: 0, salePrice: 10, saleEnd: hours(24) })).status).toBe(400);
+    expect((await admin.post('/api/projects').send({ ...base(cat), salePrice: 150, saleStart: hours(5), saleEnd: hours(1) })).status).toBe(400);
+
+    const ok = await admin.post('/api/projects').send({ ...base(cat), salePrice: 150, saleEnd: hours(24) });
+    expect(ok.status).toBe(201);
+    const pub = (await request(app).get('/api/projects')).body[0];
+    expect(pub).toMatchObject({ onSale: true, finalPrice: 150, discountPercent: 25, price: 200 });
+    expect(pub.saleEnd).toBeTruthy();
+  });
+
+  test('expired and scheduled discounts fall back to the original price and stay hidden publicly', async () => {
+    const expired = await createProject({ title: 'منتهي', price: 100, salePrice: 50, saleEnd: new Date(Date.now() - 1000) });
+    await createProject({ title: 'مجدول', category: expired.category, price: 100, salePrice: 60, saleStart: new Date(Date.now() + 3600e3), saleEnd: new Date(Date.now() + 7200e3) });
+    const pub = (await request(app).get('/api/projects')).body;
+    for (const p of pub) {
+      expect(p).toMatchObject({ onSale: false, finalPrice: 100, discountPercent: 0 });
+      expect(p.salePrice).toBeUndefined();
+    }
+    const admin = await login(await createUser({ isAdmin: true }));
+    const all = (await admin.get('/api/projects/admin')).body;
+    expect(all.map((p) => p.saleStatus).sort()).toEqual(['expired', 'scheduled']);
+  });
+
+  test('saving without salePrice removes the discount', async () => {
+    const cat = await Category.create({ name: 'أبواب', image: 'https://img.test/c.jpg' });
+    const admin = await login(await createUser({ isAdmin: true }));
+    const created = (await admin.post('/api/projects').send({ ...base(cat), salePrice: 150, saleEnd: new Date(Date.now() + 86400e3).toISOString() })).body;
+    const upd = await admin.put(`/api/projects/${created._id}`).send(base(cat));
+    expect(upd.status).toBe(200);
+    expect(upd.body.salePrice).toBeNull();
+    expect((await request(app).get(`/api/projects/${created._id}`)).body.onSale).toBe(false);
+  });
+});

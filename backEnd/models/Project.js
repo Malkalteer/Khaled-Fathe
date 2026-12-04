@@ -11,6 +11,10 @@ const ProjectSchema = new mongoose.Schema({
   categories: { type: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Category' }], default: undefined, index: true },
   description: { type: String, default: '' },
   price: { type: Number, default: 0, min: 0 },
+  // الخصم: سعر بعد الخصم + مدة (البداية اختيارية = فوراً)
+  salePrice: { type: Number, default: null, min: 0 },
+  saleStart: { type: Date, default: null },
+  saleEnd: { type: Date, default: null },
   material: { type: String, default: '' },
   dimensions: { type: String, default: '' },
   details: { type: [String], default: [] },

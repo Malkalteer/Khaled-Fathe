@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { Flame, Store } from 'lucide-react';
 import { api, Category, Project, categoryIdOf, categoryIdsOf } from '../services/api';
 import ProductCard from './ProductCard';
+import { useSettings } from '../context/SettingsContext';
 
 const BEST_SELLERS_LIMIT = 6;
 
@@ -11,6 +12,7 @@ const Portfolio: React.FC = () => {
   const [categories, setCategories] = useState<Category[]>([]);
   const [projects, setProjects] = useState<Project[]>([]);
   const [loading, setLoading] = useState(true);
+  const { store } = useSettings();
 
   useEffect(() => {
     let cancelled = false;
@@ -53,7 +55,7 @@ const Portfolio: React.FC = () => {
         <div className="text-center mb-12">
           <h2 className="text-3xl md:text-4xl font-bold text-gray-900 dark:text-white mb-4 flex items-center justify-center gap-3">
             <Store className="text-primary-600" />
-            المتجر
+            {store.title}
           </h2>
           <div className="w-24 h-1 bg-primary-600 mx-auto rounded-full"></div>
         </div>
@@ -68,7 +70,7 @@ const Portfolio: React.FC = () => {
             {bestSellers.length > 0 && (
               <div id="best-sellers">
                 <h3 className="mb-6 flex items-center gap-2 text-2xl font-bold text-gray-900 dark:text-white">
-                  <Flame className="text-amber-500" /> الأكثر مبيعاً
+                  <Flame className="text-amber-500" /> {store.bestSellersTitle}
                 </h3>
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-8">
                   {bestSellers.map((project, index) => (
@@ -81,9 +83,7 @@ const Portfolio: React.FC = () => {
             {/* ===== الفاصل ===== */}
             <div className="my-14 flex items-center gap-4" role="separator">
               <span className="h-px flex-1 bg-gradient-to-l from-transparent to-gray-300 dark:to-gray-700" />
-              <p className="max-w-2xl text-center text-gray-600 dark:text-gray-400">
-                جولة في أحدث مشاريعنا الهندسية. اضغط على أي فئة للانتقال لصفحة المنتجات الخاصة بها.
-              </p>
+              <p className="max-w-2xl text-center text-gray-600 dark:text-gray-400">{store.separatorText}</p>
               <span className="h-px flex-1 bg-gradient-to-r from-transparent to-gray-300 dark:to-gray-700" />
             </div>
 

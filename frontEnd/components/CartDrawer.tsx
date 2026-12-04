@@ -3,6 +3,7 @@ import { Minus, Plus, ShoppingCart, Trash2, X } from 'lucide-react';
 import { useCart } from '../context/CartContext';
 import { buildOrderMessage, whatsappLink } from '../lib/whatsapp';
 import { formatPrice } from '../lib/format';
+import { priceInfo } from '../lib/price';
 
 export const CartDrawer: React.FC = () => {
   const { cart, removeFromCart, updateQuantity, isCartOpen, setIsCartOpen, clearCart, total } = useCart();
@@ -52,7 +53,8 @@ export const CartDrawer: React.FC = () => {
                     <div className="flex-1 min-w-0">
                       <h4 className="font-semibold text-sm line-clamp-1">{item.title}</h4>
                       <div className="text-xs font-bold text-primary-600 dark:text-primary-400 mt-0.5">
-                        {formatPrice(item.price)}
+                        {priceInfo(item).onSale && <del className="ml-1 font-normal text-gray-400">{formatPrice(item.price)}</del>}
+                        <span className={priceInfo(item).onSale ? 'text-red-600 dark:text-red-400' : ''}>{formatPrice(priceInfo(item).final)}</span>
                         {item.code && <span className="mr-2 font-mono font-normal text-gray-400" dir="ltr">#{item.code}</span>}
                       </div>
                       <div className="flex items-center gap-2 mt-2">

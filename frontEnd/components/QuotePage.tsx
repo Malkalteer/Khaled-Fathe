@@ -1,11 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
-import { CheckCircle2, FileUp, Loader2, MessageCircle, X } from 'lucide-react';
+import { CheckCircle2, Clock, FileUp, Loader2, Mail, MapPin, MessageCircle, Phone, X } from 'lucide-react';
 import { api, Project } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { SITE_URL } from '../lib/config';
-import { GREETING, whatsappLink } from '../lib/whatsapp';
+import { getGreeting, whatsappLink } from '../lib/whatsapp';
+import { useSettings } from '../context/SettingsContext';
 
 const ACCEPT = '.dxf,.stl,.dwg,.svg,.pdf,.step,.stp,.obj,.ai,.eps,.png,.jpg,.jpeg';
 const MAX_MB = 25;
@@ -27,6 +28,7 @@ const QuotePage: React.FC = () => {
   const [error, setError] = useState('');
   const [done, setDone] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
+  const { contact } = useSettings();
 
   useEffect(() => {
     if (productId) api.getProject(productId).then(setProduct).catch(() => setProduct(null));
@@ -92,13 +94,32 @@ const QuotePage: React.FC = () => {
         <p className="mt-2 text-gray-600 dark:text-gray-400">راسلنا مباشرة على واتساب، أو اترك رسالتك (ويمكنك إرفاق ملف تصميم) وسنرد عليك قريباً.</p>
 
         <a
-          href={whatsappLink(`${GREETING}\nأريد الاستفسار عن `)}
+          href={whatsappLink(`${getGreeting()}\nأريد الاستفسار عن `)}
           target="_blank"
           rel="noopener noreferrer"
           className="mt-6 flex items-center justify-center gap-2 rounded-xl bg-green-600 py-3.5 text-lg font-bold text-white shadow-lg shadow-green-600/20 transition hover:bg-green-700"
         >
           <MessageCircle size={20} /> راسلنا على واتساب
         </a>
+
+        <ul className="mt-4 grid gap-2 text-sm text-gray-600 dark:text-gray-300 sm:grid-cols-2">
+          {contact.phone && (
+            <li><a href={`tel:${contact.phone.replace(/\s/g, '')}`} className="flex items-center gap-2 rounded-xl border border-gray-200 p-3 hover:border-primary-400 dark:border-gray-700"><Phone size={16} className="text-primary-600" /><span dir="ltr">{contact.phone}</span></a></li>
+          )}
+          {contact.email && (
+            <li><a href={`mailto:${contact.email}`} className="flex items-center gap-2 rounded-xl border border-gray-200 p-3 hover:border-primary-400 dark:border-gray-700"><Mail size={16} className="text-primary-600" /><span dir="ltr" className="truncate">{contact.email}</span></a></li>
+          )}
+          {contact.address && (
+            <li>
+              {contact.mapUrl
+                ? <a href={contact.mapUrl} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 rounded-xl border border-gray-200 p-3 hover:border-primary-400 dark:border-gray-700"><MapPin size={16} className="text-primary-600" />{contact.address}</a>
+                : <span className="flex items-center gap-2 rounded-xl border border-gray-200 p-3 dark:border-gray-700"><MapPin size={16} className="text-primary-600" />{contact.address}</span>}
+            </li>
+          )}
+          {contact.workingHours && (
+            <li><span className="flex items-center gap-2 rounded-xl border border-gray-200 p-3 dark:border-gray-700"><Clock size={16} className="text-primary-600" />{contact.workingHours}</span></li>
+          )}
+        </ul>
 
         <div className="my-6 flex items-center gap-3 text-sm text-gray-400">
           <span className="h-px flex-1 bg-gray-200 dark:bg-gray-800" /> أو أرسل رسالة <span className="h-px flex-1 bg-gray-200 dark:bg-gray-800" />

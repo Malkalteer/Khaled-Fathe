@@ -4,6 +4,7 @@ import { ArrowRight, Search } from 'lucide-react';
 import { Helmet } from 'react-helmet-async';
 import { api, Category, Project, categoryNameOf, inCategory } from '../services/api';
 import ProductCard from './ProductCard';
+import { priceInfo } from '../lib/price';
 import { SITE_URL } from '../lib/config';
 
 type SortKey = 'default' | 'rating' | 'price-asc' | 'price-desc';
@@ -48,8 +49,9 @@ const CategoryPage: React.FC = () => {
     );
     const sorted = [...list];
     if (sort === 'rating') sorted.sort((a, b) => (b.averageRating ?? 0) - (a.averageRating ?? 0));
-    if (sort === 'price-asc') sorted.sort((a, b) => (a.price ?? 0) - (b.price ?? 0));
-    if (sort === 'price-desc') sorted.sort((a, b) => (b.price ?? 0) - (a.price ?? 0));
+    const fp = (p: Project) => priceInfo(p).final;
+    if (sort === 'price-asc') sorted.sort((a, b) => fp(a) - fp(b));
+    if (sort === 'price-desc') sorted.sort((a, b) => fp(b) - fp(a));
     return sorted;
   }, [projects, categoryId, query, sort]);
 

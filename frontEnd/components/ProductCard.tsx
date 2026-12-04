@@ -4,7 +4,8 @@ import { Flame, ShoppingBag, ShoppingCart } from 'lucide-react';
 import { Project } from '../services/api';
 import { useCart } from '../context/CartContext';
 import { ProductRating } from './ProductRating';
-import { formatPrice } from '../lib/format';
+import { PriceTag } from './PriceTag';
+import { priceInfo } from '../lib/price';
 
 interface Props {
   project: Project;
@@ -17,8 +18,8 @@ const ProductCard: React.FC<Props> = ({ project, categoryName, index = 0, footer
   const { addToCart } = useCart();
   const image = project.images?.[0] || '';
   const url = `/project/${project._id}`;
-  const item = { _id: project._id, title: project.title, code: project.code, image, category: categoryName, price: project.price, averageRating: project.averageRating };
-  const hasPrice = Number(project.price) > 0;
+  const item = { _id: project._id, title: project.title, code: project.code, image, category: categoryName, price: project.price, salePrice: project.onSale ? project.salePrice : null, saleEnd: project.onSale ? project.saleEnd : null, averageRating: project.averageRating };
+  const sale = priceInfo(project);
 
   return (
     <article
@@ -28,6 +29,9 @@ const ProductCard: React.FC<Props> = ({ project, categoryName, index = 0, footer
       <Link to={url} className="relative block overflow-hidden aspect-[4/5] bg-gray-100 dark:bg-gray-800" aria-label={`عرض تفاصيل ${project.title}`}>
         {image && (
           <img src={image} alt={project.title} loading="lazy" decoding="async" className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500" />
+        )}
+        {sale.onSale && (
+          <span className="absolute top-3 left-3 rounded-full bg-red-600 px-2.5 py-1 text-xs font-bold text-white shadow" dir="ltr">-{sale.percent}%</span>
         )}
         {project.bestSeller && (
           <span className="absolute top-3 right-3 inline-flex items-center gap-1 rounded-full bg-amber-500 px-2.5 py-1 text-xs font-bold text-white shadow">
@@ -51,9 +55,7 @@ const ProductCard: React.FC<Props> = ({ project, categoryName, index = 0, footer
         <Link to={url}>
           <h3 className="text-lg font-bold text-gray-900 dark:text-white mb-1 hover:text-primary-600 transition-colors">{project.title}</h3>
         </Link>
-        <div className={`text-xl font-black ${hasPrice ? 'text-gray-900 dark:text-white' : 'text-base font-bold text-gray-500 dark:text-gray-400'}`}>
-          {formatPrice(project.price)}
-        </div>
+        <PriceTag product={project} />
         <p className="mt-1 text-sm text-gray-500 dark:text-gray-400 line-clamp-2">{project.description}</p>
         <ProductRating productId={project._id} compact initial={project} />
 

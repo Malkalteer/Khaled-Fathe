@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useSettings } from '../context/SettingsContext';
 import img1 from '../img/hero-1.webp';
 import img2 from '../img/hero-2.webp';
 import img3 from '../img/hero-3.webp';
@@ -13,49 +14,19 @@ const Hero: React.FC = () => {
   const [direction, setDirection] = useState<'left' | 'right'>('right');
   const timerRef = React.useRef<NodeJS.Timeout | null>(null);
 
-  // Slider Data - 4 complete slides
-  const slides = [
-    {
-      id: 1,
-      title: 'KHF Designs',
-      subtitle: 'التصميم الهندسي الدقيق',
-      description: 'رسومات هندسية دقيقة وتفصيلية باستخدام أحدث التقنيات',
-      badge: '10 سنوات خبرة',
-      image: img1,
-      buttonText1: 'تواصل معنا',
-      buttonText2: 'المتجر',
-    },
-    {
-      id: 2,
-      title: 'الجودة العالية',
-      subtitle: 'معايير صناعية عالمية',
-      description: 'نلتزم بأعلى معايير الجودة في كل مشروع',
-      badge: '+500 مشروع',
-      image: img2,
-      buttonText1: 'تواصل معنا',
-      buttonText2: 'تسوّق الآن',
-    },
-    {
-      id: 3,
-      title: 'الدقة والإتقان',
-      subtitle: 'كل تفصيل مهم',
-      description: 'نهتم بأصغر التفاصيل لتحقيق النتيجة المثالية',
-      badge: '100% رضا العملاء',
-      image: img3,
-      buttonText1: 'تواصل معنا',
-      buttonText2: 'تصفّح المتجر',
-    },
-    {
-      id: 4,
-      title: 'الابتكار المستمر',
-      subtitle: 'تقنيات حديثة ومتطورة',
-      description: 'نستخدم أحدث برامج وتقنيات التصميم الهندسي',
-      badge: 'أحدث البرامج',
-      image: img4,
-      buttonText1: 'تواصل معنا',
-      buttonText2: 'زر المتجر',
-    },
-  ];
+  // الشرائح من «إعدادات الموقع» في لوحة التحكم؛ الشريحة بلا صورة تأخذ الصورة الافتراضية
+  const { hero } = useSettings();
+  const defaultImages = [img1, img2, img3, img4];
+  const slides = hero.slides.map((slide, i) => ({
+    id: i + 1,
+    title: slide.title,
+    subtitle: slide.subtitle,
+    description: slide.description,
+    badge: slide.badge,
+    image: slide.image || defaultImages[i % defaultImages.length],
+    buttonText1: slide.button1 || 'تواصل معنا',
+    buttonText2: slide.button2 || 'المتجر',
+  }));
 
   // Reset auto-play timer
   const resetAutoPlay = () => {
@@ -104,7 +75,7 @@ const Hero: React.FC = () => {
     }
   };
 
-  const slide = slides[currentSlide];
+  const slide = slides[currentSlide] || slides[0];
 
 return (
   <section

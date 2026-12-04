@@ -1,5 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { useToast } from '../components/ui/Toast';
+import { priceInfo } from '../lib/price';
 
 export interface CartItem {
   _id: string;
@@ -8,6 +9,9 @@ export interface CartItem {
   image: string;
   category?: string;
   price?: number;
+  /** سعر الخصم وتاريخ انتهائه (إن وُجد) */
+  salePrice?: number | null;
+  saleEnd?: string | null;
   averageRating?: number;
   userFavorite?: boolean;
   quantity: number;
@@ -41,6 +45,8 @@ const readCart = (): CartItem[] => {
             image: i.image || i.imgUrl || i.img || '',
             category: typeof i.category === 'string' ? i.category : undefined,
             price: Number(i.price) || 0,
+            salePrice: Number(i.salePrice) > 0 ? Number(i.salePrice) : null,
+            saleEnd: typeof i.saleEnd === 'string' ? i.saleEnd : null,
             averageRating: i.averageRating,
             userFavorite: i.userFavorite,
             quantity: Math.max(1, Number(i.quantity) || 1),
@@ -94,7 +100,8 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const clearCart = useCallback(() => setCart([]), []);
 
-  const total = useMemo(() => cart.reduce((sum, i) => sum + (Number(i.price) || 0) * i.quantity, 0), [cart]);
+  // السعر الفعلي (بعد الخصم إن كان ما زال سارياً)
+  const total = useMemo(() => cart.reduce((sum, i) => sum + priceInfo(i).final * i.quantity, 0), [cart]);
 
   const value = useMemo(
     () => ({ cart, addToCart, removeFromCart, updateQuantity, clearCart, isCartOpen, setIsCartOpen, total }),

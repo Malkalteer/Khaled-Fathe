@@ -15,6 +15,8 @@ import { ConfirmProvider } from './components/ui/Dialog';
 import { Theme } from './types';
 import { CartProvider } from './context/CartContext';
 import { AuthProvider, useAuth } from './context/AuthContext';
+import { SettingsProvider, useSettings } from './context/SettingsContext';
+import { Helmet } from 'react-helmet-async';
 
 // الصفحات الثانوية تُحمَّل عند الحاجة فقط لتسريع الصفحة الرئيسية
 const CategoryPage = lazy(() => import('./components/CategoryPage'));
@@ -52,8 +54,16 @@ const ScrollToHash: React.FC = () => {
   return null;
 };
 
-const HomePage: React.FC<ThemeProps> = ({ theme, toggleTheme }) => (
+const HomePage: React.FC<ThemeProps> = ({ theme, toggleTheme }) => {
+  const { seo } = useSettings();
+  return (
   <div className="min-h-screen bg-gray-50 dark:bg-dark-bg transition-colors duration-300">
+    <Helmet>
+      <title>{seo.title}</title>
+      <meta name="description" content={seo.description} />
+      <meta property="og:title" content={seo.title} />
+      <meta property="og:description" content={seo.description} />
+    </Helmet>
     <Header theme={theme} toggleTheme={toggleTheme} />
     <main>
       <Hero />
@@ -63,7 +73,8 @@ const HomePage: React.FC<ThemeProps> = ({ theme, toggleTheme }) => (
     </main>
     <Footer />
   </div>
-);
+  );
+};
 
 /** حماية واجهة فقط — الحماية الحقيقية في الخادم (requireAdmin) */
 const AdminRoute: React.FC<ThemeProps> = (props) => {
@@ -112,6 +123,7 @@ function App() {
     <HelmetProvider>
       <ToastProvider>
         <ConfirmProvider>
+          <SettingsProvider>
           <AuthProvider>
             <CartProvider>
               <BrowserRouter>
@@ -137,6 +149,7 @@ function App() {
               </BrowserRouter>
             </CartProvider>
           </AuthProvider>
+          </SettingsProvider>
         </ConfirmProvider>
       </ToastProvider>
     </HelmetProvider>
