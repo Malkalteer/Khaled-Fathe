@@ -1,31 +1,146 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
-import { ArrowRight, ChevronLeft, ChevronRight, Flame, Share2, ShoppingBag, ShoppingCart } from 'lucide-react';
-import { api, Category, Project, categoryIdOf, categoryIdsOf, categoryNameOf } from '../services/api';
+import {
+  ArrowRight, Check, ChevronLeft, ChevronRight, Copy, Expand, Flame, MessageCircle, Minus, Plus, Ruler, Share2, ShoppingBag, ShoppingCart, Sparkles,
+} from 'lucide-react';
+import { api, Category, Project, categoryIdsOf, categoryNameOf } from '../services/api';
 import SimilarProducts from './SimilarProducts';
+import Lightbox from './Lightbox';
 import { useCart } from '../context/CartContext';
 import { ProductRating } from './ProductRating';
 import { useToast } from './ui/Toast';
-import { productUrl } from '../lib/whatsapp';
+import { GREETING, productUrl, whatsappLink } from '../lib/whatsapp';
 import { formatPrice } from '../lib/format';
 
+/* ---------------- معرض الصور ---------------- */
+const Gallery: React.FC<{ images: string[]; title: string; badge?: React.ReactNode }> = ({ images, title, badge }) => {
+  const [index, setIndex] = useState(0);
+  const [lightbox, setLightbox] = useState(false);
+  const [zoom, setZoom] = useState<{ x: number; y: number } | null>(null);
+  const strip = useRef<HTMLDivElement>(null);
+
+  useEffect(() => setIndex(0), [images]);
+
+  // الجوال: مزامنة رقم الصورة مع السحب
+  const onScroll = () => {
+    const el = strip.current;
+    if (!el) return;
+    const i = Math.round(Math.abs(el.scrollLeft) / el.clientWidth);
+    if (i !== index) setIndex(i);
+  };
+  const scrollTo = (i: number) => {
+    const el = strip.current;
+    if (el) el.scrollTo({ left: -i * el.clientWidth, behavior: 'smooth' });
+    setIndex(i);
+  };
+
+  if (images.length === 0) {
+    return <div className="flex aspect-[4/5] items-center justify-center rounded-3xl bg-gray-100 text-gray-400 dark:bg-gray-800">لا توجد صورة</div>;
+  }
+
+  return (
+    <div>
+      {/* الجوال: صور تُسحب بالإصبع */}
+      <div className="relative lg:hidden">
+        <div ref={strip} onScroll={onScroll} className="flex aspect-[4/5] snap-x snap-mandatory overflow-x-auto bg-gray-100 dark:bg-gray-800 sm:rounded-3xl" style={{ scrollbarWidth: 'none' }}>
+          {images.map((img, i) => (
+            <button key={img + i} onClick={() => { setIndex(i); setLightbox(true); }} className="h-full w-full shrink-0 snap-center" aria-label={`تكبير الصورة ${i + 1}`}>
+              <img src={img} alt={`${title} - صورة ${i + 1}`} loading={i === 0 ? 'eager' : 'lazy'} className="h-full w-full object-cover" draggable={false} />
+            </button>
+          ))}
+        </div>
+        {badge && <div className="pointer-events-none absolute right-4 top-4">{badge}</div>}
+        {images.length > 1 && (
+          <div className="pointer-events-none absolute inset-x-0 bottom-4 flex justify-center gap-1.5">
+            {images.map((_, i) => (
+              <span key={i} className={`h-1.5 rounded-full shadow transition-all ${i === index ? 'w-6 bg-white' : 'w-1.5 bg-white/60'}`} />
+            ))}
+          </div>
+        )}
+        <span className="pointer-events-none absolute bottom-3 left-3 rounded-full bg-black/50 px-2.5 py-1 text-xs tabular-nums text-white" dir="ltr">{index + 1} / {images.length}</span>
+      </div>
+
+      {/* الشاشات الكبيرة: صورة رئيسية مع تكبير عند المرور + مصغرات */}
+      <div className="hidden lg:block">
+        <div
+          className="group relative aspect-[4/5] cursor-zoom-in overflow-hidden rounded-3xl bg-gray-100 dark:bg-gray-800"
+          onMouseMove={(e) => {
+            const r = e.currentTarget.getBoundingClientRect();
+            setZoom({ x: ((e.clientX - r.left) / r.width) * 100, y: ((e.clientY - r.top) / r.height) * 100 });
+          }}
+          onMouseLeave={() => setZoom(null)}
+          onClick={() => setLightbox(true)}
+        >
+          {/* الحركة على الغلاف والتكبير على الصورة، حتى لا تلغي إحداهما الأخرى */}
+          <div key={index} className="h-full w-full animate-image-in">
+            <img
+              src={images[index]}
+              alt={`${title} - صورة ${index + 1}`}
+              className="h-full w-full object-cover transition-transform duration-200"
+              style={zoom ? { transform: 'scale(1.8)', transformOrigin: `${zoom.x}% ${zoom.y}%` } : undefined}
+              draggable={false}
+            />
+          </div>
+          {badge && <div className="pointer-events-none absolute right-4 top-4">{badge}</div>}
+          <span className="pointer-events-none absolute bottom-4 left-4 inline-flex items-center gap-1.5 rounded-full bg-black/55 px-3 py-1.5 text-xs text-white opacity-0 transition group-hover:opacity-100">
+            <Expand size={14} /> اضغط للعرض بملء الشاشة
+          </span>
+          {images.length > 1 && (
+            <>
+              <button onClick={(e) => { e.stopPropagation(); setIndex((index - 1 + images.length) % images.length); }} className="absolute right-4 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-gray-800 opacity-0 shadow-lg transition group-hover:opacity-100" aria-label="الصورة السابقة"><ChevronRight /></button>
+              <button onClick={(e) => { e.stopPropagation(); setIndex((index + 1) % images.length); }} className="absolute left-4 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-gray-800 opacity-0 shadow-lg transition group-hover:opacity-100" aria-label="الصورة التالية"><ChevronLeft /></button>
+            </>
+          )}
+        </div>
+        {images.length > 1 && (
+          <div className="mt-4 grid grid-cols-5 gap-3">
+            {images.map((img, i) => (
+              <button
+                key={img + i}
+                onClick={() => setIndex(i)}
+                onMouseEnter={() => setIndex(i)}
+                className={`aspect-[4/5] overflow-hidden rounded-xl transition ${i === index ? 'ring-2 ring-primary-500 ring-offset-2 ring-offset-white dark:ring-offset-gray-950' : 'opacity-60 hover:opacity-100'}`}
+                aria-label={`عرض الصورة ${i + 1}`}
+              >
+                <img src={img} alt="" loading="lazy" className="h-full w-full object-cover" />
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {lightbox && <Lightbox images={images} index={index} title={title} onClose={() => setLightbox(false)} onChange={(i) => { setIndex(i); if (window.innerWidth < 1024) scrollTo(i); }} />}
+    </div>
+  );
+};
+
+/* ---------------- عداد الكمية ---------------- */
+const Quantity: React.FC<{ value: number; onChange: (v: number) => void }> = ({ value, onChange }) => (
+  <div className="inline-flex h-12 items-center rounded-xl border border-gray-200 dark:border-gray-700" role="group" aria-label="الكمية">
+    <button onClick={() => onChange(Math.min(99, value + 1))} className="flex h-full w-11 items-center justify-center text-gray-600 hover:text-primary-600 dark:text-gray-300" aria-label="زيادة الكمية"><Plus size={16} /></button>
+    <span className="w-8 text-center font-bold tabular-nums" aria-live="polite">{value}</span>
+    <button onClick={() => onChange(Math.max(1, value - 1))} disabled={value <= 1} className="flex h-full w-11 items-center justify-center text-gray-600 hover:text-primary-600 disabled:opacity-30 dark:text-gray-300" aria-label="إنقاص الكمية"><Minus size={16} /></button>
+  </div>
+);
+
+/* ---------------- الصفحة ---------------- */
 const ProductPage: React.FC = () => {
   const { id = '' } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const toast = useToast();
-  const { addToCart } = useCart();
+  const { addToCart, cart, setIsCartOpen } = useCart();
   const [project, setProject] = useState<Project | null>(null);
   const [related, setRelated] = useState<Project[]>([]);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
-  const [imgIdx, setImgIdx] = useState(0);
-  const [paused, setPaused] = useState(false);
+  const [qty, setQty] = useState(1);
+  const [copied, setCopied] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
-    setImgIdx(0);
+    setQty(1);
     window.scrollTo(0, 0);
     Promise.all([api.getProject(id), api.getProjects().catch(() => [] as Project[])])
       .then(([p, all]) => {
@@ -36,7 +151,7 @@ const ProductPage: React.FC = () => {
         setRelated(
           all
             .filter((x) => x._id !== p._id)
-            .map((x) => ({ x, shared: categoryIdsOf(x).filter((id) => mine.includes(id)).length }))
+            .map((x) => ({ x, shared: categoryIdsOf(x).filter((cid) => mine.includes(cid)).length }))
             .filter(({ shared }) => shared > 0)
             .sort((a, b) => b.shared - a.shared || (b.x.averageRating ?? 0) - (a.x.averageRating ?? 0))
             .slice(0, 12)
@@ -51,36 +166,44 @@ const ProductPage: React.FC = () => {
     };
   }, [id]);
 
-  const images = project?.images?.length ? project.images : [];
-
-  useEffect(() => {
-    if (images.length < 2 || paused) return;
-    const timer = window.setInterval(() => setImgIdx((i) => (i + 1) % images.length), 5000);
-    return () => window.clearInterval(timer);
-  }, [images.length, paused]);
-
-  const categoryName = project ? categoryNameOf(project) : '';
-  const dimensionLines = useMemo(
-    () => (project?.dimensions || '').split('\n').map((l) => l.trim()).filter(Boolean),
-    [project?.dimensions]
+  const images = useMemo(() => (project?.images?.length ? project.images : []), [project]);
+  const categories = useMemo(
+    () => (project?.categories || []).filter((c): c is Category => typeof c === 'object' && Boolean(c)),
+    [project]
   );
+  const categoryName = project ? categoryNameOf(project) : '';
+  const dimensionLines = useMemo(() => (project?.dimensions || '').split('\n').map((l) => l.trim()).filter(Boolean), [project?.dimensions]);
+  const cartCount = cart.reduce((n, i) => n + i.quantity, 0);
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-gray-50 dark:bg-dark-bg flex items-center justify-center">
-        <div className="w-12 h-12 border-4 border-primary-600 border-t-transparent rounded-full animate-spin" />
+      <div className="min-h-screen bg-white dark:bg-gray-950" dir="rtl">
+        <div className="mx-auto grid max-w-6xl gap-10 p-4 lg:grid-cols-2 lg:p-8">
+          <div className="aspect-[4/5] animate-pulse rounded-3xl bg-gray-200 dark:bg-gray-800" />
+          <div className="space-y-4 pt-4">
+            <div className="h-5 w-24 animate-pulse rounded bg-gray-200 dark:bg-gray-800" />
+            <div className="h-9 w-3/4 animate-pulse rounded bg-gray-200 dark:bg-gray-800" />
+            <div className="h-8 w-32 animate-pulse rounded bg-gray-200 dark:bg-gray-800" />
+            <div className="h-24 w-full animate-pulse rounded bg-gray-200 dark:bg-gray-800" />
+          </div>
+        </div>
       </div>
     );
   }
 
   if (error || !project) {
     return (
-      <div className="min-h-screen bg-gray-50 dark:bg-dark-bg flex flex-col items-center justify-center gap-4 text-center px-6" dir="rtl">
-        <p className="text-xl font-bold text-gray-800 dark:text-gray-100">{error || 'العمل غير موجود'}</p>
-        <Link to="/portfolio/all" className="btn-primary">تصفح كل الأعمال</Link>
+      <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-gray-50 px-6 text-center dark:bg-dark-bg" dir="rtl">
+        <p className="text-xl font-bold text-gray-800 dark:text-gray-100">{error || 'المنتج غير موجود'}</p>
+        <Link to="/#portfolio" className="btn-primary">تصفح المتجر</Link>
       </div>
     );
   }
+
+  const hasPrice = Number(project.price) > 0;
+  const cartItem = { _id: project._id, title: project.title, code: project.code, image: images[0] || '', category: categoryName, price: project.price, averageRating: project.averageRating };
+  const buy = () => addToCart(cartItem, { open: true, quantity: qty });
+  const add = () => addToCart(cartItem, { quantity: qty });
 
   const share = async () => {
     const url = productUrl(project._id);
@@ -91,11 +214,31 @@ const ProductPage: React.FC = () => {
         toast.success('تم نسخ رابط المنتج');
       }
     } catch {
-      /* المستخدم ألغى المشاركة */
+      /* ألغى المستخدم المشاركة */
     }
   };
 
-  const cartItem = { _id: project._id, title: project.title, code: project.code, image: images[0] || '', category: categoryName, price: project.price, averageRating: project.averageRating };
+  const copyCode = async () => {
+    if (!project.code) return;
+    try {
+      await navigator.clipboard.writeText(project.code);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1500);
+    } catch {
+      /* ignore */
+    }
+  };
+
+  const askLink = whatsappLink(
+    `${GREETING}\nلدي استفسار عن المنتج: ${project.title}${project.code ? `\nكود المنتج: ${project.code}` : ''}\nرابط المنتج:\n${productUrl(project._id)}\n\n`
+  );
+
+  const specs: { label: string; value: React.ReactNode }[] = [
+    ...(project.code ? [{ label: 'كود المنتج', value: <span className="font-mono" dir="ltr">{project.code}</span> }] : []),
+    ...(project.material ? [{ label: 'المادة', value: project.material }] : []),
+    ...(dimensionLines.length ? [{ label: 'الأبعاد', value: <div dir="ltr" className="text-right">{dimensionLines.map((l, i) => <div key={i}>{l}</div>)}</div> }] : []),
+    ...(categories.length ? [{ label: categories.length > 1 ? 'الأقسام' : 'القسم', value: categories.map((c) => c.name).join('، ') }] : []),
+  ];
 
   const jsonLd = {
     '@context': 'https://schema.org',
@@ -108,16 +251,16 @@ const ProductPage: React.FC = () => {
     sku: project.code || undefined,
     url: productUrl(project._id),
     brand: { '@type': 'Brand', name: 'KHF Designs' },
-    ...(project.votes
-      ? { aggregateRating: { '@type': 'AggregateRating', ratingValue: project.averageRating, reviewCount: project.votes } }
-      : {}),
-    ...(project.price
-      ? { offers: { '@type': 'Offer', price: project.price, priceCurrency: 'USD', availability: 'https://schema.org/InStock' } }
-      : {}),
+    ...(project.votes ? { aggregateRating: { '@type': 'AggregateRating', ratingValue: project.averageRating, reviewCount: project.votes } } : {}),
+    ...(hasPrice ? { offers: { '@type': 'Offer', price: project.price, priceCurrency: 'USD', availability: 'https://schema.org/InStock' } } : {}),
   };
 
+  const bestSellerBadge = project.bestSeller ? (
+    <span className="inline-flex items-center gap-1 rounded-full bg-amber-500 px-3 py-1 text-xs font-bold text-white shadow"><Flame size={13} /> الأكثر مبيعاً</span>
+  ) : undefined;
+
   return (
-    <div className="min-h-screen bg-gray-50 dark:bg-dark-bg py-10" dir="rtl">
+    <div className="min-h-screen bg-white pb-28 dark:bg-gray-950 lg:pb-16" dir="rtl">
       <Helmet>
         <title>{`${project.title} | KHF Designs`}</title>
         <meta name="description" content={(project.description || `${project.title} - تصميم وتنفيذ CNC بدقة عالية من KHF Designs`).slice(0, 160)} />
@@ -131,139 +274,166 @@ const ProductPage: React.FC = () => {
         <script type="application/ld+json">{JSON.stringify(jsonLd)}</script>
       </Helmet>
 
-      <div className="container mx-auto px-4 md:px-6">
-        <nav className="flex items-center gap-2 text-sm text-gray-500 dark:text-gray-400 mb-6" aria-label="مسار التنقل">
-          <Link to="/" className="hover:text-primary-600">الرئيسية</Link>
-          <span>/</span>
-          <Link to={`/portfolio/${categoryIdOf(project) || 'all'}`} className="hover:text-primary-600">{categoryName || 'الأعمال'}</Link>
-          <span>/</span>
-          <span className="text-gray-800 dark:text-gray-200 line-clamp-1">{project.title}</span>
-        </nav>
+      {/* الشريط العلوي */}
+      <header className="sticky top-0 z-30 border-b border-gray-100 bg-white/85 backdrop-blur dark:border-gray-800 dark:bg-gray-950/85">
+        <div className="mx-auto flex h-14 max-w-6xl items-center gap-2 px-3 sm:px-6">
+          <button onClick={() => (window.history.length > 1 ? navigate(-1) : navigate('/'))} className="btn-icon" aria-label="رجوع"><ArrowRight size={20} /></button>
+          <Link to="/" className="text-lg font-bold text-gray-900 dark:text-white">KHF <span className="text-xs text-primary-500">DESIGNS</span></Link>
+          <nav className="mr-4 hidden min-w-0 flex-1 items-center gap-2 text-sm text-gray-500 dark:text-gray-400 md:flex" aria-label="مسار التنقل">
+            <Link to="/#portfolio" className="hover:text-primary-600">المتجر</Link>
+            {categories[0] && <><span>/</span><Link to={`/portfolio/${categories[0]._id}`} className="hover:text-primary-600">{categories[0].name}</Link></>}
+            <span>/</span>
+            <span className="truncate text-gray-800 dark:text-gray-200">{project.title}</span>
+          </nav>
+          <div className="mr-auto flex items-center gap-1">
+            <button onClick={share} className="btn-icon" aria-label="مشاركة"><Share2 size={19} /></button>
+            <button onClick={() => setIsCartOpen(true)} className="btn-icon relative" aria-label="فتح السلة">
+              <ShoppingCart size={20} />
+              {cartCount > 0 && <span className="absolute -left-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-bold text-white">{cartCount}</span>}
+            </button>
+          </div>
+        </div>
+      </header>
 
-        <div className="grid md:grid-cols-[minmax(0,460px)_1fr] lg:grid-cols-[minmax(0,520px)_1fr] gap-8 bg-white dark:bg-gray-900 rounded-3xl shadow-xl p-4 md:p-6">
-          {/* معرض الصور */}
-          <div>
-            <div
-              className="relative aspect-[4/5] w-full rounded-2xl bg-gray-100 dark:bg-gray-800 overflow-hidden flex items-center justify-center"
-              onMouseEnter={() => setPaused(true)}
-              onMouseLeave={() => setPaused(false)}
-            >
-              {images.length > 0 ? (
-                <img key={imgIdx} src={images[imgIdx]} alt={`${project.title} - صورة ${imgIdx + 1}`} className="max-w-full max-h-full object-contain animate-image-in" />
-              ) : (
-                <span className="text-gray-400">لا توجد صورة</span>
-              )}
-              {images.length > 1 && (
-                <>
-                  <button onClick={() => setImgIdx((i) => (i - 1 + images.length) % images.length)} aria-label="الصورة السابقة" className="absolute right-3 w-11 h-11 rounded-full bg-black/35 text-white flex items-center justify-center hover:bg-primary-600 transition">
-                    <ChevronRight />
-                  </button>
-                  <button onClick={() => setImgIdx((i) => (i + 1) % images.length)} aria-label="الصورة التالية" className="absolute left-3 w-11 h-11 rounded-full bg-black/35 text-white flex items-center justify-center hover:bg-primary-600 transition">
-                    <ChevronLeft />
-                  </button>
-                  <span className="absolute bottom-3 left-3 rounded-full bg-black/50 px-3 py-1 text-xs text-white">
-                    {imgIdx + 1} / {images.length}
-                  </span>
-                </>
-              )}
-            </div>
-            {images.length > 1 && (
-              <div className="mt-3 flex gap-2 overflow-x-auto pb-1">
-                {images.map((img, idx) => (
-                  <button
-                    key={img + idx}
-                    onClick={() => setImgIdx(idx)}
-                    aria-label={`عرض الصورة ${idx + 1}`}
-                    className={`h-20 w-24 shrink-0 rounded-xl overflow-hidden transition ${idx === imgIdx ? 'ring-4 ring-primary-500' : 'opacity-60 hover:opacity-100'}`}
-                  >
-                    <img src={img} alt="" loading="lazy" decoding="async" className="w-full h-full object-cover" />
-                  </button>
-                ))}
-              </div>
-            )}
+      <main className="mx-auto max-w-6xl sm:px-6 lg:pt-8">
+        <div className="grid gap-6 lg:grid-cols-2 lg:gap-12">
+          {/* الصور (ثابتة أثناء التمرير على الشاشات الكبيرة) */}
+          <div className="lg:sticky lg:top-24 lg:self-start">
+            <Gallery images={images} title={project.title} badge={bestSellerBadge} />
           </div>
 
           {/* التفاصيل */}
-          <div className="flex flex-col">
-            {project.categories && project.categories.length > 0 ? (
+          <div className="px-4 sm:px-0">
+            {categories.length > 0 && (
               <div className="mb-3 flex flex-wrap gap-1.5">
-                {project.categories.map((c) => typeof c === 'object' && (
-                  <Link key={c._id} to={`/portfolio/${c._id}`} className="bg-primary-100 text-primary-700 dark:bg-primary-950 dark:text-primary-300 px-3 py-1 rounded-full text-xs font-semibold hover:opacity-80">
-                    {(c as Category).name}
+                {categories.map((c) => (
+                  <Link key={c._id} to={`/portfolio/${c._id}`} className="rounded-full bg-primary-50 px-3 py-1 text-xs font-semibold text-primary-700 transition hover:bg-primary-100 dark:bg-primary-950 dark:text-primary-300">
+                    {c.name}
                   </Link>
                 ))}
               </div>
-            ) : categoryName && (
-              <span className="self-start bg-primary-100 text-primary-700 dark:bg-primary-950 dark:text-primary-300 px-3 py-1 rounded-full text-xs font-semibold mb-3">{categoryName}</span>
             )}
-            <h1 className="text-2xl md:text-3xl font-bold text-gray-900 dark:text-white mb-1">{project.title}</h1>
-            {project.code && (
-              <div className="mb-3 text-sm text-gray-500 dark:text-gray-400">
-                كود المنتج: <span className="font-mono font-semibold text-gray-700 dark:text-gray-200" dir="ltr">{project.code}</span>
+
+            <h1 className="text-2xl font-bold leading-snug text-gray-900 dark:text-white sm:text-3xl">{project.title}</h1>
+
+            <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-gray-500 dark:text-gray-400">
+              {project.code && (
+                <button onClick={copyCode} className="inline-flex items-center gap-1.5 hover:text-primary-600" title="نسخ الكود">
+                  كود المنتج: <span className="font-mono font-semibold text-gray-700 dark:text-gray-200" dir="ltr">{project.code}</span>
+                  {copied ? <Check size={14} className="text-emerald-500" /> : <Copy size={13} />}
+                </button>
+              )}
+            </div>
+
+            <div className="mt-1"><ProductRating productId={project._id} compact initial={project} /></div>
+
+            {/* السعر */}
+            <div className="mt-6 rounded-2xl bg-gray-50 p-5 dark:bg-gray-900">
+              <div className="text-sm text-gray-500 dark:text-gray-400">السعر</div>
+              <div className={hasPrice ? 'mt-1 text-4xl font-black text-gray-900 dark:text-white' : 'mt-1 text-2xl font-bold text-gray-700 dark:text-gray-200'}>
+                {formatPrice(project.price)}
               </div>
-            )}
-            {project.bestSeller && (
-              <span className="self-start mb-3 inline-flex items-center gap-1 rounded-full bg-amber-500 px-3 py-1 text-xs font-bold text-white"><Flame size={13} /> الأكثر مبيعاً</span>
-            )}
-            <div className={`mb-4 ${Number(project.price) > 0 ? 'text-3xl font-black text-gray-900 dark:text-white' : 'text-xl font-bold text-gray-500 dark:text-gray-400'}`}>{formatPrice(project.price)}</div>
-            <ProductRating productId={project._id} initial={project} />
+              {!hasPrice && <p className="mt-1 text-sm text-gray-500">أضفه للسلة وأرسل الطلب، وسنرسل لك السعر عبر واتساب.</p>}
 
-            <dl className="mt-6 space-y-4 text-sm">
-              {project.material && (
-                <div>
-                  <dt className="text-gray-500 dark:text-gray-400">المادة المستخدمة</dt>
-                  <dd className="text-base font-semibold text-gray-900 dark:text-white">{project.material}</dd>
-                </div>
-              )}
-              {dimensionLines.length > 0 && (
-                <div>
-                  <dt className="text-gray-500 dark:text-gray-400">الأبعاد</dt>
-                  <dd className="mt-1 space-y-0.5 font-semibold text-gray-900 dark:text-white text-right" dir="ltr">
-                    {dimensionLines.map((line, i) => <div key={i}>{line}</div>)}
-                  </dd>
-                </div>
-              )}
-              {project.details && project.details.length > 0 && (
-                <div>
-                  <dt className="text-gray-500 dark:text-gray-400">مواصفات إضافية</dt>
-                  <dd>
-                    <ul className="mt-1 list-disc pr-5 space-y-1 text-gray-800 dark:text-gray-200">
-                      {project.details.map((d, i) => <li key={i}>{d}</li>)}
-                    </ul>
-                  </dd>
-                </div>
-              )}
-            </dl>
-
-            {project.description && <p className="mt-6 text-gray-600 dark:text-gray-400 leading-relaxed whitespace-pre-line">{project.description}</p>}
-
-            <div className="mt-8 grid gap-2">
-              <button
-                onClick={() => addToCart(cartItem, { open: true })}
-                className="flex items-center justify-center gap-2 bg-primary-600 hover:bg-primary-700 text-white text-lg font-bold py-3.5 rounded-xl shadow-lg shadow-primary-600/20 transition"
-              >
-                <ShoppingBag size={20} /> شراء
-              </button>
-              <button onClick={() => addToCart(cartItem)} className="btn-secondary py-3">
-                <ShoppingCart size={16} /> أضف للسلة
-              </button>
-              <div className="grid grid-cols-2 gap-2">
-                <button onClick={share} className="btn-ghost">
-                  <Share2 size={16} /> مشاركة
+              {/* الأزرار — الشاشات الكبيرة */}
+              <div className="mt-5 hidden flex-wrap items-center gap-3 lg:flex">
+                <Quantity value={qty} onChange={setQty} />
+                <button onClick={buy} className="flex h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-primary-600 text-lg font-bold text-white shadow-lg shadow-primary-600/25 transition hover:bg-primary-700">
+                  <ShoppingBag size={20} /> شراء
                 </button>
-                <button onClick={() => navigate(-1)} className="btn-ghost">
-                  <ArrowRight size={16} /> رجوع
+                <button onClick={add} className="flex h-12 items-center justify-center gap-2 rounded-xl border border-primary-600 px-5 font-semibold text-primary-600 transition hover:bg-primary-50 dark:text-primary-400 dark:hover:bg-primary-950/40">
+                  <ShoppingCart size={18} /> أضف للسلة
                 </button>
+              </div>
+
+              {/* الكمية — الجوال */}
+              <div className="mt-4 flex items-center justify-between lg:hidden">
+                <span className="text-sm font-medium text-gray-600 dark:text-gray-300">الكمية</span>
+                <Quantity value={qty} onChange={setQty} />
               </div>
             </div>
+
+            {/* مميزات */}
+            <ul className="mt-5 grid grid-cols-3 gap-2 text-center text-[11px] leading-snug sm:gap-3 sm:text-sm">
+              {[
+                { icon: Sparkles, text: 'تنفيذ بتقنية CNC' },
+                { icon: Ruler, text: 'استفسر عن تعديل المقاس أو الخامة' },
+                { icon: MessageCircle, text: 'تأكيد الطلب عبر واتساب' },
+              ].map(({ icon: Icon, text }) => (
+                <li key={text} className="flex flex-col items-center gap-1.5 rounded-xl border border-gray-100 px-2 py-3 text-gray-600 dark:border-gray-800 dark:text-gray-300">
+                  <Icon size={20} className="text-primary-600" /> {text}
+                </li>
+              ))}
+            </ul>
+
+            {/* المواصفات */}
+            {specs.length > 0 && (
+              <section className="mt-8">
+                <h2 className="mb-3 text-lg font-bold text-gray-900 dark:text-white">المواصفات</h2>
+                <dl className="overflow-hidden rounded-2xl border border-gray-100 dark:border-gray-800">
+                  {specs.map((s, i) => (
+                    <div key={s.label} className={`grid grid-cols-[120px_1fr] gap-4 px-4 py-3 text-sm ${i % 2 ? 'bg-white dark:bg-gray-950' : 'bg-gray-50 dark:bg-gray-900'}`}>
+                      <dt className="text-gray-500 dark:text-gray-400">{s.label}</dt>
+                      <dd className="font-semibold text-gray-900 dark:text-white">{s.value}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </section>
+            )}
+
+            {(project.description || (project.details && project.details.length > 0)) && (
+              <section className="mt-8">
+                <h2 className="mb-3 text-lg font-bold text-gray-900 dark:text-white">عن المنتج</h2>
+                {project.description && <p className="whitespace-pre-line leading-loose text-gray-600 dark:text-gray-300">{project.description}</p>}
+                {project.details && project.details.length > 0 && (
+                  <ul className="mt-4 space-y-2">
+                    {project.details.map((d, i) => (
+                      <li key={i} className="flex items-start gap-2 text-gray-700 dark:text-gray-300">
+                        <Check size={18} className="mt-0.5 shrink-0 text-emerald-500" /> {d}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </section>
+            )}
+
+            <a href={askLink} target="_blank" rel="noopener noreferrer" className="mt-8 flex items-center justify-between gap-3 rounded-2xl border border-green-200 bg-green-50 p-4 text-green-800 transition hover:bg-green-100 dark:border-green-900 dark:bg-green-950/40 dark:text-green-300">
+              <span className="flex items-center gap-3">
+                <MessageCircle size={22} />
+                <span>
+                  <span className="block font-bold">لديك سؤال عن هذا المنتج؟</span>
+                  <span className="text-sm opacity-80">تحدث معنا مباشرة على واتساب</span>
+                </span>
+              </span>
+              <ChevronLeft size={20} />
+            </a>
           </div>
         </div>
 
-        <SimilarProducts products={related} />
+        <div className="px-4 sm:px-0">
+          <SimilarProducts products={related} />
+        </div>
+      </main>
+
+      {/* شريط الشراء الثابت — الجوال */}
+      <div className="fixed inset-x-0 bottom-0 z-40 border-t border-gray-200 bg-white/95 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 backdrop-blur dark:border-gray-800 dark:bg-gray-950/95 lg:hidden">
+        <div className="mx-auto flex max-w-xl items-center gap-3">
+          <div className="min-w-0">
+            <div className="text-[11px] text-gray-500">{qty > 1 ? `${qty} × السعر` : 'السعر'}</div>
+            <div className={`truncate font-black text-gray-900 dark:text-white ${hasPrice ? 'text-xl' : 'text-sm'}`}>
+              {hasPrice ? formatPrice(Number(project.price) * qty) : 'عند الطلب'}
+            </div>
+          </div>
+          <button onClick={add} className="mr-auto flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-primary-600 text-primary-600 dark:text-primary-400" aria-label="أضف للسلة">
+            <ShoppingCart size={20} />
+          </button>
+          <button onClick={buy} className="flex h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-primary-600 text-base font-bold text-white shadow-lg shadow-primary-600/25 sm:max-w-[220px]">
+            <ShoppingBag size={19} /> شراء
+          </button>
+        </div>
       </div>
     </div>
   );
 };
 
 export default ProductPage;
-

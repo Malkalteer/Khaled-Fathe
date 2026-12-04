@@ -16,7 +16,7 @@ export interface CartItem {
 interface CartContextValue {
   cart: CartItem[];
   /** open=true: يفتح السلة مباشرة (زر «شراء»)، وإلا تظهر رسالة صغيرة فقط */
-  addToCart: (item: Omit<CartItem, 'quantity'>, options?: { open?: boolean }) => void;
+  addToCart: (item: Omit<CartItem, 'quantity'>, options?: { open?: boolean; quantity?: number }) => void;
   total: number;
   removeFromCart: (id: string) => void;
   updateQuantity: (id: string, delta: number) => void;
@@ -65,15 +65,19 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   }, [cart]);
 
-  const addToCart = useCallback((item: Omit<CartItem, 'quantity'>, options: { open?: boolean } = {}) => {
+  const addToCart = useCallback((item: Omit<CartItem, 'quantity'>, options: { open?: boolean; quantity?: number } = {}) => {
+    const qty = Math.max(1, Math.min(99, Math.round(options.quantity || 1)));
     setCart((prev) => {
       const exists = prev.find((i) => i._id === item._id);
-      // في الشراء المباشر لا نزيد الكمية إذا كان المنتج موجوداً أصلاً في السلة
-      if (exists) return options.open ? prev : prev.map((i) => (i._id === item._id ? { ...i, quantity: i.quantity + 1, price: item.price ?? i.price } : i));
-      return [...prev, { ...item, quantity: 1 }];
+      if (exists) {
+        // في الشراء المباشر بدون كمية محددة لا نزيد الكمية إذا كان المنتج موجوداً أصلاً في السلة
+        if (options.open && !options.quantity) return prev;
+        return prev.map((i) => (i._id === item._id ? { ...i, ...item, quantity: Math.min(99, i.quantity + qty) } : i));
+      }
+      return [...prev, { ...item, quantity: qty }];
     });
     if (options.open) setIsCartOpen(true);
-    else toast.success(`أُضيف «${item.title}» إلى السلة`);
+    else toast.success(qty > 1 ? `أُضيف ${qty} × «${item.title}» إلى السلة` : `أُضيف «${item.title}» إلى السلة`);
   }, [toast]);
 
   const removeFromCart = useCallback((id: string) => setCart((prev) => prev.filter((i) => i._id !== id)), []);
