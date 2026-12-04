@@ -3,6 +3,7 @@ const Category = require('../models/Category');
 const ProductInteraction = require('../models/ProductInteraction');
 const HttpError = require('../utils/httpError');
 const { withStats, getUserId } = require('../services/productStats');
+const { pricingOf, publicPricing } = require('../services/pricing');
 
 const SORT = { order: 1, createdAt: -1 };
 
@@ -24,6 +25,10 @@ const pickProjectFields = (body) => ({
   material: body.material || '',
   dimensions: body.dimensions || '',
   details: Array.isArray(body.details) ? body.details.filter(Boolean) : [],
+  // خصم: إذا لم يُرسل سعر خصم يُلغى أي خصم سابق
+  ...(Number(body.salePrice) > 0
+    ? { salePrice: Number(body.salePrice), saleStart: body.saleStart ? new Date(body.saleStart) : null, saleEnd: new Date(body.saleEnd) }
+    : { salePrice: null, saleStart: null, saleEnd: null }),
   ...(typeof body.hidden === 'boolean' ? { hidden: body.hidden } : {}),
   ...(typeof body.bestSeller === 'boolean' ? { bestSeller: body.bestSeller } : {}),
 });
@@ -41,13 +46,15 @@ const ensureUniqueCode = async (code, exceptId) => {
 // GET /api/projects — الأعمال الظاهرة فقط مع إحصائيات التقييم والمفضلة (طلب واحد)
 exports.getProjects = async (req, res) => {
   const projects = await Project.find({ hidden: { $ne: true } }).populate(POPULATE).sort(SORT).lean();
-  res.json(await withStats(projects, getUserId(req)));
+  const now = new Date();
+  res.json((await withStats(projects, getUserId(req))).map((p) => publicPricing(p, now)));
 };
 
 // GET /api/projects/admin — كل الأعمال بما فيها المخفية
 exports.getAdminProjects = async (req, res) => {
   const projects = await Project.find().populate(POPULATE).sort(SORT).lean();
-  res.json(await withStats(projects));
+  const now = new Date();
+  res.json((await withStats(projects)).map((p) => ({ ...p, ...pricingOf(p, now) })));
 };
 
 // GET /api/projects/:id
@@ -56,7 +63,7 @@ exports.getProject = async (req, res) => {
   const isAdmin = Boolean(req.user && req.user.isAdmin);
   if (!project || (project.hidden && !isAdmin)) throw new HttpError(404, 'العمل غير موجود');
   const [withData] = await withStats([project], getUserId(req));
-  res.json(withData);
+  res.json(isAdmin ? { ...withData, ...pricingOf(withData) } : publicPricing(withData));
 };
 
 exports.createProject = async (req, res) => {

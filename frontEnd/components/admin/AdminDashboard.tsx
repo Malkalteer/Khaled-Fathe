@@ -2,7 +2,7 @@ import React, { createContext, useCallback, useContext, useEffect, useState } fr
 import { Link, NavLink, Route, Routes, useLocation } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
 import {
-  ExternalLink, FileText, FolderTree, LayoutDashboard, LogOut, Menu, MessageSquareQuote, Moon, Package, Sun, Users, X,
+  ExternalLink, FileText, FolderTree, LayoutDashboard, LogOut, Menu, MessageSquareQuote, Moon, Package, Settings, Sun, Users, X,
 } from 'lucide-react';
 import { api, AdminStats } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
@@ -13,6 +13,7 @@ import CategoriesPanel from './CategoriesPanel';
 import ReviewsPanel from './ReviewsPanel';
 import QuotesPanel from './QuotesPanel';
 import UsersPanel from './UsersPanel';
+import SettingsPanel from './SettingsPanel';
 
 interface AdminCtx {
   stats: AdminStats | null;
@@ -28,6 +29,7 @@ const NAV = [
   { to: '/admin/quotes', label: 'رسائل العملاء', icon: FileText, alert: (s: AdminStats) => s.newQuotes },
   { to: '/admin/reviews', label: 'التقييمات', icon: MessageSquareQuote, alert: (s: AdminStats) => s.pendingReviews },
   { to: '/admin/users', label: 'المستخدمون', icon: Users, count: (s: AdminStats) => s.users },
+  { to: '/admin/settings', label: 'إعدادات الموقع', icon: Settings },
 ];
 
 interface Props {
@@ -153,6 +155,7 @@ const AdminDashboard: React.FC<Props> = ({ theme, toggleTheme }) => {
               <Route path="quotes" element={<QuotesPanel />} />
               <Route path="reviews" element={<ReviewsPanel />} />
               <Route path="users" element={<UsersPanel />} />
+              <Route path="settings" element={<SettingsPanel />} />
               <Route path="*" element={<Overview />} />
             </Routes>
           </main>

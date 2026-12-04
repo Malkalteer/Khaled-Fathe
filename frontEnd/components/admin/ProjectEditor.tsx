@@ -19,6 +19,10 @@ type FormState = {
   categories: string[];
   images: string[];
   price: string;
+  saleOn: boolean;
+  salePrice: string;
+  saleStart: string;
+  saleEnd: string;
   material: string;
   dimensions: string;
   details: string;
@@ -27,7 +31,25 @@ type FormState = {
   bestSeller: boolean;
 };
 
-const empty: FormState = { title: '', code: '', categories: [], images: [], price: '', material: '', dimensions: '', details: '', description: '', hidden: false, bestSeller: false };
+/** ISO → قيمة حقل datetime-local بتوقيت المتصفح */
+const toLocalInput = (iso?: string | null) => {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+};
+const fromLocalInput = (value: string) => (value ? new Date(value).toISOString() : null);
+
+const DURATIONS = [
+  { label: '24 ساعة', hours: 24 },
+  { label: '3 أيام', hours: 72 },
+  { label: 'أسبوع', hours: 168 },
+  { label: 'أسبوعين', hours: 336 },
+  { label: 'شهر', hours: 720 },
+];
+
+const empty: FormState = { title: '', code: '', categories: [], images: [], price: '', saleOn: false, salePrice: '', saleStart: '', saleEnd: '', material: '', dimensions: '', details: '', description: '', hidden: false, bestSeller: false };
 
 const fromProject = (p: Project | null): FormState =>
   p
@@ -37,6 +59,10 @@ const fromProject = (p: Project | null): FormState =>
         categories: categoryIdsOf(p),
         images: p.images || [],
         price: p.price ? String(p.price) : '',
+        saleOn: Number(p.salePrice) > 0,
+        salePrice: Number(p.salePrice) > 0 ? String(p.salePrice) : '',
+        saleStart: toLocalInput(p.saleStart),
+        saleEnd: toLocalInput(p.saleEnd),
         material: p.material || '',
         dimensions: p.dimensions || '',
         details: (p.details || []).join('\n'),
@@ -116,6 +142,14 @@ const ProjectEditor: React.FC<Props> = ({ open, project, categories, onClose, on
     if (form.categories.length > 5) next.categories = 'الحد الأقصى 5 فئات';
     if (form.images.length === 0) next.images = 'أضف صورة واحدة على الأقل';
     if (form.price && (Number.isNaN(Number(form.price)) || Number(form.price) < 0)) next.price = 'سعر غير صالح';
+    if (form.saleOn) {
+      const price = Number(form.price) || 0;
+      const sale = Number(form.salePrice);
+      if (!(price > 0)) next.salePrice = 'حدد السعر الأصلي أولاً';
+      else if (!(sale > 0) || sale >= price) next.salePrice = 'سعر الخصم يجب أن يكون أكبر من صفر وأقل من السعر الأصلي';
+      if (!form.saleEnd) next.saleEnd = 'حدد متى ينتهي الخصم';
+      else if (form.saleStart && new Date(form.saleEnd) <= new Date(form.saleStart)) next.saleEnd = 'النهاية يجب أن تكون بعد البداية';
+    }
     setErrors(next);
     return Object.keys(next).length === 0;
   };
@@ -131,6 +165,9 @@ const ProjectEditor: React.FC<Props> = ({ open, project, categories, onClose, on
       categories: form.categories,
       images: form.images,
       price: Number(form.price) || 0,
+      salePrice: form.saleOn ? Number(form.salePrice) : null,
+      saleStart: form.saleOn ? fromLocalInput(form.saleStart) : null,
+      saleEnd: form.saleOn ? fromLocalInput(form.saleEnd) : null,
       material: form.material.trim(),
       dimensions: form.dimensions.trim(),
       details: form.details.split('\n').map((l) => l.trim()).filter(Boolean),
@@ -149,6 +186,14 @@ const ProjectEditor: React.FC<Props> = ({ open, project, categories, onClose, on
       setSaving(false);
     }
   };
+
+  const saleState = (() => {
+    if (!form.saleOn || !form.saleEnd) return null;
+    const now = Date.now();
+    if (form.saleStart && new Date(form.saleStart).getTime() > now) return { label: 'مجدول', className: 'bg-sky-100 text-sky-700 dark:bg-sky-950 dark:text-sky-300' };
+    if (new Date(form.saleEnd).getTime() <= now) return { label: 'منتهي — يُباع بالسعر الأصلي', className: 'bg-gray-200 text-gray-600 dark:bg-gray-700 dark:text-gray-300' };
+    return { label: 'فعّال الآن', className: 'bg-red-100 text-red-700 dark:bg-red-950 dark:text-red-300' };
+  })();
 
   const fieldError = (key: keyof FormState) => errors[key] && <p className="mt-1 text-xs text-red-500">{errors[key]}</p>;
 
@@ -293,6 +338,72 @@ const ProjectEditor: React.FC<Props> = ({ open, project, categories, onClose, on
             <label className="field-label" htmlFor="p-price">السعر ($)</label>
             <input id="p-price" className="field" type="number" min="0" step="0.01" inputMode="decimal" dir="ltr" value={form.price} onChange={(e) => set('price', e.target.value)} placeholder="اتركه فارغاً = السعر عند الطلب" />
             {fieldError('price')}
+          </div>
+
+          {/* ===== الخصم ===== */}
+          <div className={`sm:col-span-2 rounded-xl border p-4 transition ${form.saleOn ? 'border-red-200 bg-red-50/60 dark:border-red-900 dark:bg-red-950/20' : 'border-gray-200 dark:border-gray-700'}`}>
+            <label className="flex items-center gap-3">
+              <Switch checked={form.saleOn} onChange={(v) => setForm((f) => ({ ...f, saleOn: v, ...(v && !f.saleEnd ? { saleEnd: toLocalInput(new Date(Date.now() + 7 * 864e5).toISOString()) } : {}) }))} label="تفعيل خصم" />
+              <span className="font-semibold">خصم على هذا المنتج</span>
+              {saleState && <span className={`badge ${saleState.className}`}>{saleState.label}</span>}
+            </label>
+
+            {form.saleOn && (
+              <div className="mt-4 space-y-4">
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div>
+                    <label className="field-label" htmlFor="p-sale-pct">نسبة الخصم (%)</label>
+                    <input
+                      id="p-sale-pct" className="field" type="number" min="1" max="99" dir="ltr" inputMode="numeric"
+                      value={Number(form.price) > 0 && Number(form.salePrice) > 0 ? Math.round((1 - Number(form.salePrice) / Number(form.price)) * 100) : ''}
+                      onChange={(e) => {
+                        const pct = Math.min(99, Math.max(0, Number(e.target.value)));
+                        const price = Number(form.price) || 0;
+                        set('salePrice', pct > 0 && price > 0 ? String(Math.round(price * (1 - pct / 100) * 100) / 100) : '');
+                      }}
+                      placeholder="20"
+                    />
+                  </div>
+                  <div>
+                    <label className="field-label" htmlFor="p-sale-price">السعر بعد الخصم ($) *</label>
+                    <input id="p-sale-price" className="field" type="number" min="0" step="0.01" dir="ltr" inputMode="decimal" value={form.salePrice} onChange={(e) => set('salePrice', e.target.value)} placeholder="360" />
+                    {fieldError('salePrice')}
+                  </div>
+                  <div>
+                    <label className="field-label" htmlFor="p-sale-start">يبدأ في <span className="text-xs font-normal text-gray-400">(فارغ = فوراً)</span></label>
+                    <input id="p-sale-start" className="field" type="datetime-local" dir="ltr" value={form.saleStart} onChange={(e) => set('saleStart', e.target.value)} />
+                  </div>
+                  <div>
+                    <label className="field-label" htmlFor="p-sale-end">ينتهي في *</label>
+                    <input id="p-sale-end" className="field" type="datetime-local" dir="ltr" value={form.saleEnd} onChange={(e) => set('saleEnd', e.target.value)} />
+                    {fieldError('saleEnd')}
+                  </div>
+                </div>
+                <div className="flex flex-wrap items-center gap-2 text-sm">
+                  <span className="text-gray-500">مدة سريعة:</span>
+                  {DURATIONS.map((d) => (
+                    <button
+                      key={d.hours}
+                      type="button"
+                      onClick={() => {
+                        const start = form.saleStart ? new Date(form.saleStart).getTime() : Date.now();
+                        set('saleEnd', toLocalInput(new Date(start + d.hours * 3600e3).toISOString()));
+                      }}
+                      className="rounded-full border border-gray-300 px-3 py-1 hover:border-red-400 hover:text-red-600 dark:border-gray-600"
+                    >
+                      {d.label}
+                    </button>
+                  ))}
+                </div>
+                {Number(form.price) > 0 && Number(form.salePrice) > 0 && Number(form.salePrice) < Number(form.price) && (
+                  <p className="rounded-lg bg-white p-3 text-sm text-gray-600 dark:bg-gray-900 dark:text-gray-300">
+                    سيظهر للعملاء: <del className="text-gray-400">{form.price} $</del> ← <strong className="text-red-600">{form.salePrice} $</strong>
+                    {form.saleEnd && <> حتى {new Date(form.saleEnd).toLocaleString('ar-EG', { day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit' })}</>}
+                    ، ثم يعود السعر الأصلي تلقائياً.
+                  </p>
+                )}
+              </div>
+            )}
           </div>
           <div className="sm:col-span-2">
             <label className="field-label" htmlFor="p-material">المادة المستخدمة</label>

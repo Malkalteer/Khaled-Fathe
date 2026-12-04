@@ -1,4 +1,5 @@
 import { apiFetch } from './http';
+import type { SiteSettings } from '../lib/siteSettings';
 
 export interface Category {
   _id: string;
@@ -27,6 +28,15 @@ export interface Project extends ProductStats {
   images: string[];
   description: string;
   price?: number;
+  /** الخصم (يحدده المدير) */
+  salePrice?: number | null;
+  saleStart?: string | null;
+  saleEnd?: string | null;
+  /** يحسبها الخادم */
+  onSale?: boolean;
+  finalPrice?: number;
+  discountPercent?: number;
+  saleStatus?: 'none' | 'scheduled' | 'active' | 'expired';
   material?: string;
   dimensions?: string;
   details?: string[];
@@ -36,7 +46,7 @@ export interface Project extends ProductStats {
   createdAt?: string;
 }
 
-export type ProjectInput = Omit<Project, '_id' | keyof ProductStats | 'order' | 'createdAt'>;
+export type ProjectInput = Omit<Project, '_id' | keyof ProductStats | 'order' | 'createdAt' | 'onSale' | 'finalPrice' | 'discountPercent' | 'saleStatus'>;
 
 export interface User {
   id: string;
@@ -130,6 +140,9 @@ const toPayload = (proj: ProjectInput) => ({
   details: (proj.details || []).filter(Boolean),
   hidden: Boolean(proj.hidden),
   bestSeller: Boolean(proj.bestSeller),
+  salePrice: Number(proj.salePrice) > 0 ? Number(proj.salePrice) : null,
+  saleStart: Number(proj.salePrice) > 0 && proj.saleStart ? proj.saleStart : null,
+  saleEnd: Number(proj.salePrice) > 0 ? proj.saleEnd || null : null,
 });
 
 
@@ -159,6 +172,9 @@ export const api = {
   getReviews: async () => (await apiFetch<{ reviews: Review[] }>('/api/reviews')).reviews,
   addReview: (rating: number, text: string) =>
     apiFetch<{ message: string; review: Review }>('/api/reviews', { method: 'POST', body: { rating, text } }),
+
+  // ---------- Settings ----------
+  getSettings: () => apiFetch<SiteSettings>('/api/settings', { noRefresh: true }),
 
   // ---------- Chat ----------
   chat: (messages: { role: 'user' | 'model'; text: string }[]) =>
@@ -194,6 +210,9 @@ export const api = {
       if (!data.url) throw new Error('لم يُرجع الخادم رابط الصورة');
       return data.url;
     },
+
+    saveSettings: (settings: SiteSettings) => apiFetch<SiteSettings>('/api/settings', { method: 'PUT', body: settings }),
+    settingsDefaults: () => apiFetch<SiteSettings>('/api/settings/defaults'),
 
     users: async () => (await apiFetch<{ users: AdminUser[] }>('/api/auth/users')).users,
     deleteUser: (id: string) => apiFetch(`/api/auth/users/${id}`, { method: 'DELETE' }),

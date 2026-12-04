@@ -2,9 +2,8 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
 import { ShieldCheck } from 'lucide-react';
-import { SITE_URL, WHATSAPP_NUMBER } from '../lib/config';
-
-const CONTACT_EMAIL = 'Engkhaledfathy.khf@gmail.com';
+import { SITE_URL } from '../lib/config';
+import { useSettings } from '../context/SettingsContext';
 const UPDATED = '3 ديسمبر 2026';
 
 const Section: React.FC<{ title: string; children: React.ReactNode }> = ({ title, children }) => (
@@ -15,7 +14,9 @@ const Section: React.FC<{ title: string; children: React.ReactNode }> = ({ title
 );
 
 /** سياسة الخصوصية — مطلوبة من Google لتفعيل «المتابعة باستخدام Google» */
-const PrivacyPage: React.FC = () => (
+const PrivacyPage: React.FC = () => {
+  const { contact } = useSettings();
+  return (
   <div className="min-h-screen bg-gray-50 px-4 py-12 dark:bg-dark-bg" dir="rtl">
     <Helmet>
       <title>سياسة الخصوصية | KHF Designs</title>
@@ -96,13 +97,13 @@ const PrivacyPage: React.FC = () => (
 
       <Section title="9. تواصل معنا">
         <p>
-          البريد: <a className="text-primary-600 hover:underline" dir="ltr" href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>
-          <br />
-          واتساب: <a className="text-primary-600 hover:underline" dir="ltr" href={`https://wa.me/${WHATSAPP_NUMBER}`}>+{WHATSAPP_NUMBER}</a>
+          {contact.email && <>البريد: <a className="text-primary-600 hover:underline" dir="ltr" href={`mailto:${contact.email}`}>{contact.email}</a><br /></>}
+          واتساب: <a className="text-primary-600 hover:underline" dir="ltr" href={`https://wa.me/${contact.whatsapp}`}>+{contact.whatsapp}</a>
         </p>
       </Section>
     </article>
   </div>
-);
+  );
+};
 
 export default PrivacyPage;

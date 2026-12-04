@@ -7,8 +7,9 @@ import { useToast } from '../ui/Toast';
 import { useAdmin } from './AdminDashboard';
 import ProjectEditor from './ProjectEditor';
 import { EmptyState, ListSkeleton, PageHeader, Stars, Switch } from './ui';
+import { formatRemaining } from '../../lib/price';
 
-type Visibility = 'all' | 'visible' | 'hidden' | 'best';
+type Visibility = 'all' | 'visible' | 'hidden' | 'best' | 'sale';
 
 const ProjectsPanel: React.FC = () => {
   const [projects, setProjects] = useState<Project[]>([]);
@@ -55,7 +56,7 @@ const ProjectsPanel: React.FC = () => {
       (p) =>
         (!q || p.title.toLowerCase().includes(q) || (p.code || '').toLowerCase().includes(q) || (p.material || '').toLowerCase().includes(q)) &&
         (!catFilter || inCategory(p, catFilter)) &&
-        (visibility === 'all' || (visibility === 'best' ? p.bestSeller : visibility === 'hidden' ? p.hidden : !p.hidden))
+        (visibility === 'all' || (visibility === 'sale' ? p.saleStatus === 'active' || p.saleStatus === 'scheduled' : visibility === 'best' ? p.bestSeller : visibility === 'hidden' ? p.hidden : !p.hidden))
     );
   }, [projects, query, catFilter, visibility]);
 
@@ -136,7 +137,13 @@ const ProjectsPanel: React.FC = () => {
 
   const onSaved = (saved: Project, isNew: boolean) => {
     setEditorOpen(false);
-    const withCat = { ...saved, category: categories.find((c) => c._id === categoryIdOf(saved)) || saved.category, categories: categoryIdsOf(saved) };
+    const now = Date.now();
+    const sp = Number(saved.salePrice) || 0;
+    const saleStatus: Project['saleStatus'] = !(sp > 0) || !saved.saleEnd ? 'none'
+      : saved.saleStart && new Date(saved.saleStart).getTime() > now ? 'scheduled'
+      : new Date(saved.saleEnd).getTime() <= now ? 'expired' : 'active';
+    const discountPercent = saleStatus === 'active' && Number(saved.price) > 0 ? Math.round((1 - sp / Number(saved.price)) * 100) : 0;
+    const withCat = { ...saved, saleStatus, discountPercent, category: categories.find((c) => c._id === categoryIdOf(saved)) || saved.category, categories: categoryIdsOf(saved) };
     setProjects((list) => (isNew ? [withCat, ...list] : list.map((p) => (p._id === saved._id ? { ...p, ...withCat } : p))));
     refreshStats();
   };
@@ -168,7 +175,7 @@ const ProjectsPanel: React.FC = () => {
           {categories.map((c) => <option key={c._id} value={c._id}>{c.name}</option>)}
         </select>
         <div className="flex rounded-lg bg-gray-100 p-1 text-sm dark:bg-gray-800" role="tablist">
-          {(['all', 'visible', 'hidden', 'best'] as Visibility[]).map((v) => (
+          {(['all', 'visible', 'hidden', 'best', 'sale'] as Visibility[]).map((v) => (
             <button
               key={v}
               role="tab"
@@ -176,7 +183,7 @@ const ProjectsPanel: React.FC = () => {
               onClick={() => setVisibility(v)}
               className={`rounded-md px-3 py-1.5 font-medium transition ${visibility === v ? 'bg-white shadow dark:bg-gray-700' : 'text-gray-500'}`}
             >
-              {v === 'all' ? 'الكل' : v === 'visible' ? 'ظاهر' : v === 'hidden' ? 'مخفي' : 'الأكثر مبيعاً'}
+              {v === 'all' ? 'الكل' : v === 'visible' ? 'ظاهر' : v === 'hidden' ? 'مخفي' : v === 'best' ? 'الأكثر مبيعاً' : 'عليه خصم'}
             </button>
           ))}
         </div>
@@ -226,12 +233,21 @@ const ProjectsPanel: React.FC = () => {
                 <div className="flex items-center gap-2">
                   <button onClick={() => openEditor(p)} className="truncate text-right font-semibold hover:text-primary-600">{p.title}</button>
                   {p.hidden && <span className="badge bg-gray-200 text-gray-600 dark:bg-gray-700 dark:text-gray-300"><EyeOff size={11} /> مخفي</span>}
+                  {p.saleStatus === 'active' && (
+                    <span className="badge bg-red-100 text-red-700 dark:bg-red-950 dark:text-red-300" title={p.saleEnd ? `ينتهي ${new Date(p.saleEnd).toLocaleString('ar-EG')}` : ''}>
+                      خصم <span dir="ltr">{p.discountPercent}%</span> · ينتهي خلال {formatRemaining(new Date(p.saleEnd || 0).getTime() - Date.now())}
+                    </span>
+                  )}
+                  {p.saleStatus === 'scheduled' && <span className="badge bg-sky-100 text-sky-700 dark:bg-sky-950 dark:text-sky-300">خصم مجدول يبدأ {new Date(p.saleStart || 0).toLocaleDateString('ar-EG', { day: 'numeric', month: 'short' })}</span>}
+                  {p.saleStatus === 'expired' && <span className="badge bg-gray-200 text-gray-500 dark:bg-gray-700 dark:text-gray-400">خصم منتهي</span>}
                   {p.bestSeller && <span className="badge bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300"><Flame size={11} /> الأكثر مبيعاً</span>}
                 </div>
                 <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-500 dark:text-gray-400">
                   {p.code ? <span className="font-mono font-semibold text-gray-600 dark:text-gray-300" dir="ltr">#{p.code}</span> : <span className="font-semibold text-red-500">بدون كود</span>}
                   <span>{catName(p)}</span>
-                  {Number(p.price) > 0 && <span>{Number(p.price).toFixed(2)} $</span>}
+                  {Number(p.price) > 0 && (p.saleStatus === 'active'
+                    ? <span><del className="text-gray-400">{Number(p.price).toFixed(2)}</del> <strong className="text-red-600">{Number(p.salePrice).toFixed(2)} $</strong></span>
+                    : <span>{Number(p.price).toFixed(2)} $</span>)}
                   {p.votes ? <span className="inline-flex items-center gap-1"><Stars value={p.averageRating || 0} size={11} /> ({p.votes})</span> : <span>بدون تقييم</span>}
                   {p.favorites ? <span>❤ {p.favorites}</span> : null}
                 </div>

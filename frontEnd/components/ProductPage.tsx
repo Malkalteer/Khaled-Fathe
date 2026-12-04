@@ -10,8 +10,10 @@ import Lightbox from './Lightbox';
 import { useCart } from '../context/CartContext';
 import { ProductRating } from './ProductRating';
 import { useToast } from './ui/Toast';
-import { GREETING, productUrl, whatsappLink } from '../lib/whatsapp';
+import { getGreeting, productUrl, whatsappLink } from '../lib/whatsapp';
 import { formatPrice } from '../lib/format';
+import { PriceTag, SaleCountdown } from './PriceTag';
+import { priceInfo, useNow } from '../lib/price';
 
 /* ---------------- معرض الصور ---------------- */
 const Gallery: React.FC<{ images: string[]; title: string; badge?: React.ReactNode }> = ({ images, title, badge }) => {
@@ -136,6 +138,8 @@ const ProductPage: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [qty, setQty] = useState(1);
   const [copied, setCopied] = useState(false);
+  // تحديث كل دقيقة حتى يعود السعر الأصلي تلقائياً عند انتهاء الخصم والصفحة مفتوحة
+  const nowTick = useNow(30000);
 
   useEffect(() => {
     let cancelled = false;
@@ -201,7 +205,8 @@ const ProductPage: React.FC = () => {
   }
 
   const hasPrice = Number(project.price) > 0;
-  const cartItem = { _id: project._id, title: project.title, code: project.code, image: images[0] || '', category: categoryName, price: project.price, averageRating: project.averageRating };
+  const sale = priceInfo(project, nowTick);
+  const cartItem = { _id: project._id, title: project.title, code: project.code, image: images[0] || '', category: categoryName, price: project.price, salePrice: project.onSale ? project.salePrice : null, saleEnd: project.onSale ? project.saleEnd : null, averageRating: project.averageRating };
   const buy = () => addToCart(cartItem, { open: true, quantity: qty });
   const add = () => addToCart(cartItem, { quantity: qty });
 
@@ -230,7 +235,7 @@ const ProductPage: React.FC = () => {
   };
 
   const askLink = whatsappLink(
-    `${GREETING}\nلدي استفسار عن المنتج: ${project.title}${project.code ? `\nكود المنتج: ${project.code}` : ''}\nرابط المنتج:\n${productUrl(project._id)}\n\n`
+    `${getGreeting()}\nلدي استفسار عن المنتج: ${project.title}${project.code ? `\nكود المنتج: ${project.code}` : ''}\nرابط المنتج:\n${productUrl(project._id)}\n\n`
   );
 
   const specs: { label: string; value: React.ReactNode }[] = [
@@ -252,11 +257,14 @@ const ProductPage: React.FC = () => {
     url: productUrl(project._id),
     brand: { '@type': 'Brand', name: 'KHF Designs' },
     ...(project.votes ? { aggregateRating: { '@type': 'AggregateRating', ratingValue: project.averageRating, reviewCount: project.votes } } : {}),
-    ...(hasPrice ? { offers: { '@type': 'Offer', price: project.price, priceCurrency: 'USD', availability: 'https://schema.org/InStock' } } : {}),
+    ...(hasPrice ? { offers: { '@type': 'Offer', price: sale.final, priceCurrency: 'USD', availability: 'https://schema.org/InStock', ...(sale.onSale ? { priceValidUntil: new Date(sale.endsAt).toISOString().slice(0, 10) } : {}) } } : {}),
   };
 
-  const bestSellerBadge = project.bestSeller ? (
-    <span className="inline-flex items-center gap-1 rounded-full bg-amber-500 px-3 py-1 text-xs font-bold text-white shadow"><Flame size={13} /> الأكثر مبيعاً</span>
+  const bestSellerBadge = project.bestSeller || sale.onSale ? (
+    <div className="flex flex-col items-end gap-1.5">
+      {sale.onSale && <span className="rounded-full bg-red-600 px-3 py-1 text-sm font-bold text-white shadow">خصم <span dir="ltr">{sale.percent}%</span></span>}
+      {project.bestSeller && <span className="inline-flex items-center gap-1 rounded-full bg-amber-500 px-3 py-1 text-xs font-bold text-white shadow"><Flame size={13} /> الأكثر مبيعاً</span>}
+    </div>
   ) : undefined;
 
   return (
@@ -330,9 +338,8 @@ const ProductPage: React.FC = () => {
             {/* السعر */}
             <div className="mt-6 rounded-2xl bg-gray-50 p-5 dark:bg-gray-900">
               <div className="text-sm text-gray-500 dark:text-gray-400">السعر</div>
-              <div className={hasPrice ? 'mt-1 text-4xl font-black text-gray-900 dark:text-white' : 'mt-1 text-2xl font-bold text-gray-700 dark:text-gray-200'}>
-                {formatPrice(project.price)}
-              </div>
+              <div className="mt-1"><PriceTag product={project} size="lg" /></div>
+              <SaleCountdown product={project} />
               {!hasPrice && <p className="mt-1 text-sm text-gray-500">أضفه للسلة وأرسل الطلب، وسنرسل لك السعر عبر واتساب.</p>}
 
               {/* الأزرار — الشاشات الكبيرة */}
@@ -419,9 +426,11 @@ const ProductPage: React.FC = () => {
       <div className="fixed inset-x-0 bottom-0 z-40 border-t border-gray-200 bg-white/95 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 backdrop-blur dark:border-gray-800 dark:bg-gray-950/95 lg:hidden">
         <div className="mx-auto flex max-w-xl items-center gap-3">
           <div className="min-w-0">
-            <div className="text-[11px] text-gray-500">{qty > 1 ? `${qty} × السعر` : 'السعر'}</div>
+            <div className="text-[11px] text-gray-500">
+              {sale.onSale ? <span className="font-bold text-red-600" dir="ltr">-{sale.percent}%</span> : qty > 1 ? `${qty} × السعر` : 'السعر'}
+            </div>
             <div className={`truncate font-black text-gray-900 dark:text-white ${hasPrice ? 'text-xl' : 'text-sm'}`}>
-              {hasPrice ? formatPrice(Number(project.price) * qty) : 'عند الطلب'}
+              {hasPrice ? formatPrice(sale.final * qty) : 'عند الطلب'}
             </div>
           </div>
           <button onClick={add} className="mr-auto flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-primary-600 text-primary-600 dark:text-primary-400" aria-label="أضف للسلة">

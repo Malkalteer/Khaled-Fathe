@@ -89,6 +89,19 @@ exports.projectValidation = [
   body("details.*").isString().trim().isLength({ max: 300 }),
   body("hidden").optional().isBoolean().toBoolean(),
   body("bestSeller").optional().isBoolean().toBoolean(),
+  body("salePrice").optional({ values: "null" }).isFloat({ min: 0, max: 10000000 }).withMessage("سعر الخصم غير صالح").toFloat(),
+  body("saleStart").optional({ values: "falsy" }).isISO8601().withMessage("تاريخ بداية الخصم غير صالح"),
+  body("saleEnd").optional({ values: "falsy" }).isISO8601().withMessage("تاريخ نهاية الخصم غير صالح"),
+  body("salePrice").custom((value, { req }) => {
+    if (value === undefined || value === null || Number(value) === 0) return true;
+    const price = Number(req.body.price) || 0;
+    if (!(price > 0)) throw new Error("حدد السعر الأصلي قبل إضافة خصم");
+    if (Number(value) >= price) throw new Error("سعر الخصم يجب أن يكون أقل من السعر الأصلي");
+    if (!req.body.saleEnd) throw new Error("حدد تاريخ انتهاء الخصم");
+    const start = req.body.saleStart ? new Date(req.body.saleStart) : null;
+    if (start && new Date(req.body.saleEnd) <= start) throw new Error("تاريخ انتهاء الخصم يجب أن يكون بعد بدايته");
+    return true;
+  }),
   handleValidation
 ];
 
