@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
 import {
-  ArrowRight, Check, ChevronLeft, ChevronRight, Copy, Expand, Flame, MessageCircle, Minus, Plus, Ruler, Share2, ShoppingBag, ShoppingCart, Sparkles,
+  ArrowRight, BadgeCheck, Check, ChevronLeft, ChevronRight, Copy, Expand, Flame, MessageCircle, Minus, Plus, Share2, ShoppingBag, ShoppingCart, Sparkles, Zap,
 } from 'lucide-react';
 import { api, Category, Project, categoryIdsOf, categoryNameOf } from '../services/api';
 import SimilarProducts from './SimilarProducts';
@@ -357,8 +357,8 @@ const ProductPage: React.FC = () => {
             <ul className="mt-5 grid grid-cols-3 gap-2 text-center text-[11px] leading-snug sm:gap-3 sm:text-sm">
               {[
                 { icon: Sparkles, text: 'تنفيذ بتقنية CNC' },
-                { icon: Ruler, text: 'استفسر عن تعديل المقاس أو الخامة' },
-                { icon: MessageCircle, text: 'تأكيد الطلب عبر واتساب' },
+                { icon: Zap, text: 'إنتاج أسرع' },
+                { icon: BadgeCheck, text: 'جودة أعلى' },
               ].map(({ icon: Icon, text }) => (
                 <li key={text} className="flex flex-col items-center gap-1.5 rounded-xl border border-gray-100 px-2 py-3 text-gray-600 dark:border-gray-800 dark:text-gray-300">
                   <Icon size={20} className="text-primary-600" /> {text}
