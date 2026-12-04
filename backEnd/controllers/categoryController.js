@@ -3,13 +3,15 @@ const Project = require('../models/Project');
 const HttpError = require('../utils/httpError');
 
 exports.getCategories = async (req, res) => {
-  const categories = await Category.find().sort({ createdAt: -1 }).lean();
+  const categories = await Category.find().sort({ order: 1, createdAt: -1 }).lean();
   res.json(categories);
 };
 
 exports.createCategory = async (req, res) => {
   const { name, image } = req.body;
-  const category = await Category.create({ name, image });
+  // الفئة الجديدة تظهر أولاً
+  const first = await Category.findOne().sort({ order: 1 }).select('order').lean();
+  const category = await Category.create({ name, image, order: first ? first.order - 1 : 0 });
   res.status(201).json(category);
 };
 
@@ -18,6 +20,15 @@ exports.updateCategory = async (req, res) => {
   const category = await Category.findByIdAndUpdate(req.params.id, { name, image }, { returnDocument: 'after', runValidators: true });
   if (!category) throw new HttpError(404, 'الفئة غير موجودة');
   res.json(category);
+};
+
+// PUT /api/categories/reorder  { ids: [...] } بالترتيب المطلوب
+exports.reorderCategories = async (req, res) => {
+  const ids = [...new Set(req.body.ids)];
+  await Category.bulkWrite(ids.map((id, index) => ({
+    updateOne: { filter: { _id: id }, update: { $set: { order: index } } },
+  })));
+  res.json({ success: true });
 };
 
 exports.deleteCategory = async (req, res) => {

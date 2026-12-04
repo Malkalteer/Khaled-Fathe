@@ -185,6 +185,7 @@ export const api = {
     updateCategory: (cat: Category) =>
       apiFetch<Category>(`/api/categories/${cat._id}`, { method: 'PUT', body: { name: cat.name, image: cat.image } }),
     deleteCategory: (id: string) => apiFetch(`/api/categories/${id}`, { method: 'DELETE' }),
+    reorderCategories: (ids: string[]) => apiFetch('/api/categories/reorder', { method: 'PUT', body: { ids } }),
 
     uploadImage: async (file: File) => {
       const form = new FormData();

@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { FolderTree, Loader2, Pencil, Plus, Trash2 } from 'lucide-react';
+import { ChevronLeft, ChevronRight, FolderTree, GripVertical, Loader2, Pencil, Plus, Trash2 } from 'lucide-react';
 import { api, Category, categoryIdsOf } from '../../services/api';
 import { Modal, useConfirm } from '../ui/Dialog';
 import { useToast } from '../ui/Toast';
@@ -16,6 +16,8 @@ const CategoriesPanel: React.FC = () => {
   const [name, setName] = useState('');
   const [image, setImage] = useState('');
   const [saving, setSaving] = useState(false);
+  const [dragId, setDragId] = useState<string | null>(null);
+  const [overId, setOverId] = useState<string | null>(null);
   const [params, setParams] = useSearchParams();
   const toast = useToast();
   const confirm = useConfirm();
@@ -74,6 +76,28 @@ const CategoriesPanel: React.FC = () => {
     }
   };
 
+  // ---------- الترتيب ----------
+  const persistOrder = async (next: Category[]) => {
+    const previous = categories;
+    setCategories(next);
+    try {
+      await api.admin.reorderCategories(next.map((c) => c._id));
+      toast.success('تم حفظ ترتيب الفئات');
+    } catch (error) {
+      setCategories(previous);
+      toast.error(error);
+    }
+  };
+
+  const moveTo = (id: string, targetIndex: number) => {
+    const from = categories.findIndex((c) => c._id === id);
+    if (from === -1 || targetIndex < 0 || targetIndex >= categories.length || from === targetIndex) return;
+    const next = [...categories];
+    const [item] = next.splice(from, 1);
+    next.splice(targetIndex, 0, item);
+    persistOrder(next);
+  };
+
   const remove = async (cat: Category) => {
     const count = counts[cat._id] || 0;
     if (count > 0) {
@@ -95,7 +119,7 @@ const CategoriesPanel: React.FC = () => {
     <div>
       <PageHeader
         title="الفئات"
-        description="الفئات تنظّم أعمالك في المعرض."
+        description="الفئات تنظّم منتجاتك في المتجر. اسحب البطاقات (أو استخدم الأسهم) لترتيبها كما ستظهر في الموقع."
         actions={<button onClick={() => openEditor(null)} className="btn-primary"><Plus size={16} /> فئة جديدة</button>}
       />
 
@@ -107,15 +131,40 @@ const CategoriesPanel: React.FC = () => {
         <EmptyState icon={<FolderTree size={26} />} title="لا توجد فئات" description="أضف أول فئة (مثل: أبواب، ديكورات جدارية، لوحات)." action={<button onClick={() => openEditor(null)} className="btn-primary"><Plus size={16} /> إضافة فئة</button>} />
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-          {categories.map((cat) => (
-            <div key={cat._id} className="card group overflow-hidden">
-              <button onClick={() => openEditor(cat)} className="block aspect-[4/5] w-full overflow-hidden bg-gray-100 dark:bg-gray-800">
-                <img src={cat.image} alt={cat.name} loading="lazy" className="h-full w-full object-cover transition group-hover:scale-105" />
+          {categories.map((cat, i) => (
+            <div
+              key={cat._id}
+              draggable
+              onDragStart={(e) => { setDragId(cat._id); e.dataTransfer.effectAllowed = 'move'; }}
+              onDragEnd={() => { setDragId(null); setOverId(null); }}
+              onDragOver={(e) => { if (dragId) { e.preventDefault(); setOverId(cat._id); } }}
+              onDrop={(e) => { e.preventDefault(); if (dragId) moveTo(dragId, i); setDragId(null); setOverId(null); }}
+              className={`card group relative cursor-grab overflow-hidden transition active:cursor-grabbing ${dragId === cat._id ? 'opacity-40' : ''} ${
+                overId === cat._id && dragId !== cat._id ? 'ring-2 ring-primary-500 ring-offset-2 ring-offset-gray-50 dark:ring-offset-gray-950' : ''
+              }`}
+            >
+              <button onClick={() => openEditor(cat)} className="block aspect-[4/5] w-full overflow-hidden bg-gray-100 dark:bg-gray-800" draggable={false}>
+                <img src={cat.image} alt={cat.name} loading="lazy" draggable={false} className="h-full w-full object-cover transition group-hover:scale-105" />
               </button>
+              <span className="pointer-events-none absolute right-3 top-3 flex h-8 min-w-8 items-center justify-center rounded-full bg-black/60 px-2 text-sm font-bold text-white" title="الترتيب في الموقع">
+                {i + 1}
+              </span>
+              <span className="pointer-events-none absolute left-3 top-3 rounded-lg bg-black/50 p-1.5 text-white opacity-0 transition group-hover:opacity-100">
+                <GripVertical size={16} />
+              </span>
+              <div className="flex items-center gap-1 border-b border-gray-100 px-2 py-1.5 dark:border-gray-800">
+                <button onClick={() => moveTo(cat._id, i - 1)} disabled={i === 0} className="btn-icon !h-8 !w-8" aria-label={`تقديم ${cat.name}`} title="تقديم">
+                  <ChevronRight size={18} />
+                </button>
+                <span className="flex-1 text-center text-xs text-gray-400">الترتيب {i + 1} من {categories.length}</span>
+                <button onClick={() => moveTo(cat._id, i + 1)} disabled={i === categories.length - 1} className="btn-icon !h-8 !w-8" aria-label={`تأخير ${cat.name}`} title="تأخير">
+                  <ChevronLeft size={18} />
+                </button>
+              </div>
               <div className="flex items-center gap-2 p-4">
                 <div className="min-w-0 flex-1">
                   <div className="truncate font-bold">{cat.name}</div>
-                  <div className="text-xs text-gray-500">{counts[cat._id] || 0} عمل</div>
+                  <div className="text-xs text-gray-500">{counts[cat._id] || 0} منتج</div>
                 </div>
                 <button onClick={() => openEditor(cat)} className="btn-icon" aria-label="تعديل"><Pencil size={16} /></button>
                 <button onClick={() => remove(cat)} className="btn-icon hover:!bg-red-50 hover:!text-red-600 dark:hover:!bg-red-950/40" aria-label="حذف"><Trash2 size={16} /></button>

@@ -129,3 +129,20 @@ describe('multiple categories', () => {
     expect(fresh.categories.map(String)).toEqual([String(project.category)]);
   });
 });
+
+describe('category order', () => {
+  test('admin can reorder categories; new categories appear first', async () => {
+    const admin = await login(await createUser({ isAdmin: true }));
+    const mk = async (name) => (await admin.post('/api/categories').send({ name, image: 'https://img.test/x.jpg' })).body;
+    const a = await mk('أ'); const b = await mk('ب'); const c = await mk('ج');
+    expect((await request(app).get('/api/categories')).body.map((x) => x.name)).toEqual(['ج', 'ب', 'أ']);
+
+    expect((await request(app).put('/api/categories/reorder').send({ ids: [a._id, b._id, c._id] })).status).toBe(401);
+    expect((await admin.put('/api/categories/reorder').send({ ids: ['bad'] })).status).toBe(400);
+    expect((await admin.put('/api/categories/reorder').send({ ids: [a._id, c._id, b._id] })).status).toBe(200);
+    expect((await request(app).get('/api/categories')).body.map((x) => x.name)).toEqual(['أ', 'ج', 'ب']);
+
+    await mk('د');
+    expect((await request(app).get('/api/categories')).body.map((x) => x.name)).toEqual(['د', 'أ', 'ج', 'ب']);
+  });
+});
