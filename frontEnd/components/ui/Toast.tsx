@@ -1,5 +1,6 @@
 import React, { createContext, useCallback, useContext, useMemo, useRef, useState } from 'react';
 import { AlertTriangle, CheckCircle2, Info, X } from 'lucide-react';
+import { t as tr } from '../../lib/i18n';
 
 type ToastKind = 'success' | 'error' | 'info';
 interface ToastItem {
@@ -41,7 +42,7 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     () => ({
       success: (m) => push('success', m),
       info: (m) => push('info', m),
-      error: (m) => push('error', m instanceof Error ? m.message : typeof m === 'string' ? m : 'حدث خطأ غير متوقع'),
+      error: (m) => push('error', m instanceof Error ? m.message : typeof m === 'string' ? m : tr('common.unexpectedError')),
     }),
     [push]
   );
@@ -49,7 +50,7 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   return (
     <ToastContext.Provider value={api}>
       {children}
-      <div className="fixed bottom-24 left-4 right-4 sm:bottom-4 sm:right-auto z-[100] flex flex-col gap-2 sm:w-96" aria-live="polite">
+      <div className="fixed bottom-24 start-4 end-4 sm:bottom-4 sm:end-auto z-[100] flex flex-col gap-2 sm:w-96" aria-live="polite">
         {toasts.map((t) => (
           <div
             key={t.id}
@@ -58,7 +59,7 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           >
             {icons[t.kind]}
             <p className="flex-1 text-sm text-gray-800 dark:text-gray-100">{t.message}</p>
-            <button onClick={() => dismiss(t.id)} className="text-gray-400 hover:text-gray-600" aria-label="إغلاق">
+            <button onClick={() => dismiss(t.id)} className="text-gray-400 hover:text-gray-600" aria-label={tr('common.close')}>
               <X size={16} />
             </button>
           </div>

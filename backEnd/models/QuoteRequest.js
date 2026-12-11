@@ -20,6 +20,8 @@ const QuoteRequestSchema = new mongoose.Schema({
     default: 'new',
     index: true,
   },
+  // لغة الموقع التي أرسل منها الزبون (ar افتراضياً)
+  lang: { type: String, enum: ['ar', 'en', 'de', 'tr'], default: 'ar' },
   adminNote: { type: String, default: '', maxlength: 1000 },
 }, { timestamps: true });
 

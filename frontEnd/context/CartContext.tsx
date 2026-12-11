@@ -1,10 +1,14 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { useToast } from '../components/ui/Toast';
 import { priceInfo } from '../lib/price';
+import { t } from '../lib/i18n';
 
 export interface CartItem {
   _id: string;
   title: string;
+  /** الاسم بالعربية (للرسالة التي تصل للمدير) */
+  titleAr?: string;
+  categoryAr?: string;
   code?: string;
   image: string;
   category?: string;
@@ -42,6 +46,8 @@ const readCart = (): CartItem[] => {
             _id: i._id || i.id,
             title: i.title || i.name || '',
             code: typeof i.code === 'string' ? i.code : undefined,
+            titleAr: typeof i.titleAr === 'string' ? i.titleAr : undefined,
+            categoryAr: typeof i.categoryAr === 'string' ? i.categoryAr : undefined,
             image: i.image || i.imgUrl || i.img || '',
             category: typeof i.category === 'string' ? i.category : undefined,
             price: Number(i.price) || 0,
@@ -83,7 +89,7 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
       return [...prev, { ...item, quantity: qty }];
     });
     if (options.open) setIsCartOpen(true);
-    else toast.success(qty > 1 ? `أُضيف ${qty} × «${item.title}» إلى السلة` : `أُضيف «${item.title}» إلى السلة`);
+    else toast.success(qty > 1 ? t('cart.addedQty', { n: qty, title: item.title }) : t('cart.added', { title: item.title }));
   }, [toast]);
 
   const removeFromCart = useCallback((id: string) => setCart((prev) => prev.filter((i) => i._id !== id)), []);

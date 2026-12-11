@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { api } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from './ui/Toast';
+import { useI18n, t as tr } from '../lib/i18n';
 
 // أنواع مبسطة لمكتبة Google Identity Services
 declare global {
@@ -35,7 +36,7 @@ const loadGoogleScript = () => {
       s.onload = () => resolve();
       s.onerror = () => {
         scriptPromise = null;
-        reject(new Error('تعذر تحميل خدمة جوجل'));
+        reject(new Error(tr('auth.googleLoadFailed')));
       };
       document.head.appendChild(s);
     });
@@ -51,6 +52,7 @@ const GoogleSignIn: React.FC<{ redirectTo?: string; divider?: boolean }> = ({ re
   const { loginWithGoogle } = useAuth();
   const navigate = useNavigate();
   const toast = useToast();
+  const { t, lang } = useI18n();
 
   useEffect(() => {
     let cancelled = false;
@@ -70,7 +72,7 @@ const GoogleSignIn: React.FC<{ redirectTo?: string; divider?: boolean }> = ({ re
           setBusy(true);
           try {
             const user = await loginWithGoogle(credential);
-            toast.success(`أهلاً ${user.username} 👋`);
+            toast.success(t('auth.hello', { name: user.username }));
             navigate(redirectTo || (user.isAdmin ? '/admin' : '/'), { replace: true });
           } catch (error) {
             toast.error(error);
@@ -86,20 +88,20 @@ const GoogleSignIn: React.FC<{ redirectTo?: string; divider?: boolean }> = ({ re
         size: 'large',
         text: 'continue_with',
         shape: 'pill',
-        locale: 'ar',
+        locale: lang,
         width,
       });
     })();
     return () => {
       cancelled = true;
     };
-  }, [loginWithGoogle, navigate, redirectTo, toast]);
+  }, [loginWithGoogle, navigate, redirectTo, toast, t, lang]);
 
   return (
     <div className={enabled ? '' : 'hidden'} aria-busy={busy}>
       {divider && (
         <div className="my-5 flex items-center gap-3 text-xs text-gray-400">
-          <span className="h-px flex-1 bg-gray-200 dark:bg-gray-700" /> أو <span className="h-px flex-1 bg-gray-200 dark:bg-gray-700" />
+          <span className="h-px flex-1 bg-gray-200 dark:bg-gray-700" /> {t('auth.or')} <span className="h-px flex-1 bg-gray-200 dark:bg-gray-700" />
         </div>
       )}
       <div className={`flex justify-center ${busy ? 'pointer-events-none opacity-60' : ''}`}>

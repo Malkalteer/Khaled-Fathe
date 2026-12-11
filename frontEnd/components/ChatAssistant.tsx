@@ -4,14 +4,12 @@ import { Send, Bot, Loader2, RefreshCw, PenTool, Box } from 'lucide-react';
 import { ChatMessage } from '../types';
 import { api } from '../services/api';
 import { useAuth } from '../context/AuthContext';
-
-const WELCOME: ChatMessage = {
-  role: 'model',
-  text: 'أهلاً بك في مكتب المهندس خالد للاستشارات الهندسية وخدمات CNC! 📐 أنا مساعدك الذكي، كيف يمكنني مساعدتك اليوم في تصميم مشروعك أو اختيار الخامات المناسبة للحفر؟',
-};
+import { useI18n } from '../lib/i18n';
 
 const EngineeringAssistant: React.FC = () => {
   const { user } = useAuth();
+  const { t, lang } = useI18n();
+  const WELCOME: ChatMessage = { role: 'model', text: t('chat.welcome') };
   const [messages, setMessages] = useState<ChatMessage[]>([WELCOME]);
   const [inputValue, setInputValue] = useState('');
   const [isLoading, setIsLoading] = useState(false);
@@ -34,12 +32,12 @@ const EngineeringAssistant: React.FC = () => {
     try {
       // المحادثة تمر عبر الخادم: مفتاح Gemini لا يصل إلى المتصفح أبداً
       const history = next.filter((m, i) => i > 0 && !m.isError).map(({ role, text }) => ({ role, text }));
-      const { text: reply } = await api.chat(history);
+      const { text: reply } = await api.chat(history, lang);
       setMessages((prev) => [...prev, { role: 'model', text: reply }]);
     } catch (error) {
       setMessages((prev) => [
         ...prev,
-        { role: 'model', text: error instanceof Error ? error.message : 'عذراً، حدث خطأ تقني. يرجى المحاولة مرة أخرى.', isError: true },
+        { role: 'model', text: error instanceof Error ? error.message : t('chat.error'), isError: true },
       ]);
     } finally {
       setIsLoading(false);
@@ -56,20 +54,20 @@ const EngineeringAssistant: React.FC = () => {
   return (
     <section id="chat" className="py-24 bg-slate-50 dark:bg-dark-bg transition-colors relative overflow-clip">
         {/* Decorative elements - Engineering style */}
-        <div className="absolute top-0 right-0 -mr-20 -mt-20 w-96 h-96 bg-blue-100 dark:bg-blue-900/10 rounded-full blur-3xl opacity-50"></div>
-        <div className="absolute bottom-0 left-0 -ml-20 -mb-20 w-72 h-72 bg-slate-200 dark:bg-slate-800/20 rounded-full blur-3xl opacity-50"></div>
+        <div className="absolute top-0 end-0 -me-20 -mt-20 w-96 h-96 bg-blue-100 dark:bg-blue-900/10 rounded-full blur-3xl opacity-50"></div>
+        <div className="absolute bottom-0 start-0 -ms-20 -mb-20 w-72 h-72 bg-slate-200 dark:bg-slate-800/20 rounded-full blur-3xl opacity-50"></div>
 
       <div className="max-w-4xl mx-auto px-4 relative z-10">
         <div className="text-center mb-10">
           <div className="inline-flex items-center gap-2 bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 px-4 py-1 rounded-full text-sm font-bold mb-4 border border-blue-200 dark:border-blue-800">
             <PenTool size={16} />
-            <span>المساعد الهندسي الذكي</span>
+            <span>{t('chat.badge')}</span>
           </div>
           <h2 className="text-3xl md:text-4xl font-extrabold text-gray-900 dark:text-white mb-2">
-            استشارات التصميم و الـ CNC
+            {t('chat.title')}
           </h2>
           <p className="text-gray-600 dark:text-gray-400">
-            تحدث مع مساعد المهندس خالد للحصول على تقديرات تقنية لمشاريع الحفر، النحت، والتصاميم الهندسية.
+            {t('chat.subtitle')}
           </p>
         </div>
 
@@ -81,14 +79,14 @@ const EngineeringAssistant: React.FC = () => {
                 <Box size={24} />
               </div>
               <div>
-                <h3 className="font-bold">مكتب المهندس خالد</h3>
+                <h3 className="font-bold">{t('chat.office')}</h3>
                 <div className="flex items-center gap-1 text-xs text-slate-300">
                   <span className="w-2 h-2 bg-blue-400 rounded-full animate-pulse"></span>
-                  خبير التصميم متاح حالياً
+                  {t('chat.online')}
                 </div>
               </div>
             </div>
-            <button onClick={() => setMessages([WELCOME])} className="p-2 hover:bg-white/10 rounded-full transition-colors" title="استشارة جديدة">
+            <button onClick={() => setMessages([WELCOME])} className="p-2 hover:bg-white/10 rounded-full transition-colors" title={t('chat.new')} aria-label={t('chat.new')}>
               <RefreshCw size={18} />
             </button>
           </div>
@@ -110,8 +108,8 @@ const EngineeringAssistant: React.FC = () => {
                 </div>
                 <div className={`max-w-[80%] p-4 rounded-2xl leading-relaxed text-sm md:text-base ${
                   msg.role === 'user'
-                    ? 'bg-blue-600 text-white rounded-tr-none'
-                    : 'bg-white dark:bg-dark-card text-gray-800 dark:text-gray-200 border border-gray-100 dark:border-gray-700 rounded-tl-none shadow-sm'
+                    ? 'bg-blue-600 text-white rounded-se-none'
+                    : 'bg-white dark:bg-dark-card text-gray-800 dark:text-gray-200 border border-gray-100 dark:border-gray-700 rounded-ss-none shadow-sm'
                 } ${msg.isError ? '!bg-red-50 !text-red-600 dark:!bg-red-950/40' : ''} whitespace-pre-line`}>
                   {msg.text}
                 </div>
@@ -122,7 +120,7 @@ const EngineeringAssistant: React.FC = () => {
                   <div className="w-8 h-8 rounded-full bg-blue-100 dark:bg-blue-900 text-blue-600 flex items-center justify-center flex-shrink-0">
                     <Bot size={16} />
                   </div>
-                  <div className="bg-white dark:bg-dark-card p-4 rounded-2xl rounded-tl-none border border-gray-100 shadow-sm">
+                  <div className="bg-white dark:bg-dark-card p-4 rounded-2xl rounded-ss-none border border-gray-100 shadow-sm">
                     <Loader2 className="animate-spin text-blue-500" size={20} />
                   </div>
                </div>
@@ -138,22 +136,22 @@ const EngineeringAssistant: React.FC = () => {
                   value={inputValue}
                   onChange={(e) => setInputValue(e.target.value)}
                   onKeyDown={handleKeyPress}
-                  placeholder="اسأل مثلاً: ما هي أفضل خامة لحفر لوغو بارز؟"
-                  className="w-full bg-gray-100 dark:bg-gray-800 text-gray-900 dark:text-white rounded-xl py-4 pr-4 pl-14 focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all border border-transparent"
+                  placeholder={t('chat.placeholder')}
+                  className="w-full bg-gray-100 dark:bg-gray-800 text-gray-900 dark:text-white rounded-xl py-4 ps-4 pe-14 focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all border border-transparent"
                   disabled={isLoading}
                 />
                 <button 
                   onClick={handleSend}
-                  aria-label="إرسال"
+                  aria-label={t('common.send')}
                   disabled={isLoading || !inputValue.trim()}
-                  className="absolute left-2 top-1/2 transform -translate-y-1/2 p-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50 transition-colors"
+                  className="absolute end-2 top-1/2 transform -translate-y-1/2 p-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50 transition-colors"
                 >
-                  <Send size={18} />
+                  <Send size={18} className="rtl:-scale-x-100" />
                 </button>
               </div>
             ) : (
               <div className="text-center py-4">
-                <Link to="/login" className="btn-primary">سجّل الدخول لبدء الاستشارة</Link>
+                <Link to="/login" className="btn-primary">{t('chat.login')}</Link>
               </div>
             )}
           </div>

@@ -54,6 +54,11 @@ const QuoteCard: React.FC<{
         </a>
         <a href={`tel:${quote.phone}`} className="btn-secondary !py-1.5" dir="ltr"><Phone size={14} /> {quote.phone}</a>
         {quote.email && <a href={`mailto:${quote.email}`} className="btn-secondary !py-1.5" dir="ltr"><Mail size={14} /> {quote.email}</a>}
+        {quote.lang && quote.lang !== 'ar' && (
+          <span className="badge bg-sky-100 text-sky-700 dark:bg-sky-950 dark:text-sky-300" title="لغة الموقع التي راسلك منها الزبون">
+            لغة الزبون: {{ en: 'الإنجليزية', de: 'الألمانية', tr: 'التركية' }[quote.lang]}
+          </span>
+        )}
       </div>
 
       {quote.product && (

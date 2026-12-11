@@ -1,4 +1,5 @@
 import { API_URL } from '../lib/config';
+import { t, translateServerMessage } from '../lib/i18n';
 
 export class ApiError extends Error {
   status: number;
@@ -60,7 +61,7 @@ export async function apiFetch<T = any>(path: string, options: Options = {}): Pr
   try {
     res = await fetch(`${API_URL}${path}`, init);
   } catch {
-    throw new ApiError(0, 'تعذر الاتصال بالخادم، تحقق من الإنترنت');
+    throw new ApiError(0, t('common.network'));
   }
 
   if (res.status === 401 && !noRefresh) {
@@ -71,7 +72,7 @@ export async function apiFetch<T = any>(path: string, options: Options = {}): Pr
 
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    throw new ApiError(res.status, (data && data.message) || 'حدث خطأ غير متوقع');
+    throw new ApiError(res.status, data && data.message ? translateServerMessage(data.message) : t('common.unexpectedError'));
   }
   return data as T;
 }

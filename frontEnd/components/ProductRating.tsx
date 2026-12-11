@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { api, ProductStats } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from './ui/Toast';
+import { useI18n } from '../lib/i18n';
 
 const formatAverage = (average: number) => (Number.isFinite(average) ? average.toFixed(1) : '0.0');
 
@@ -29,6 +30,7 @@ export const ProductRating: React.FC<Props> = ({ productId, compact = false, ini
   const [loading, setLoading] = useState(false);
   const { user } = useAuth();
   const toast = useToast();
+  const { t } = useI18n();
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -46,7 +48,7 @@ export const ProductRating: React.FC<Props> = ({ productId, compact = false, ini
       const next = normalize(await api.saveInteraction(productId, payload));
       setStats(next);
       onChange?.(next);
-      if (payload.favorite !== undefined) toast.success(payload.favorite ? 'أُضيف إلى المفضلة' : 'أُزيل من المفضلة');
+      if (payload.favorite !== undefined) toast.success(payload.favorite ? t('rating.favAdded') : t('rating.favRemoved'));
     } catch (error) {
       toast.error(error);
     } finally {
@@ -67,10 +69,10 @@ export const ProductRating: React.FC<Props> = ({ productId, compact = false, ini
               <button
                 key={star}
                 type="button"
-                onClick={() => save({ rating: star }, 'سجّل الدخول أولاً لتقييم المنتج')}
+                onClick={() => save({ rating: star }, t('rating.loginToRate'))}
                 onMouseEnter={() => setHoverValue(star)}
                 disabled={loading}
-                aria-label={`تقييم ${star} من 5`}
+                aria-label={t('rating.starsLabel', { n: star })}
                 className="bg-transparent border-0 p-0 cursor-pointer leading-none disabled:cursor-not-allowed"
               >
                 <svg
@@ -89,10 +91,10 @@ export const ProductRating: React.FC<Props> = ({ productId, compact = false, ini
 
         <button
           type="button"
-          onClick={() => save({ favorite: !stats.userFavorite }, 'سجّل الدخول أولاً لإضافة المنتج إلى المفضلة')}
+          onClick={() => save({ favorite: !stats.userFavorite }, t('rating.loginToFav'))}
           disabled={loading}
           aria-pressed={stats.userFavorite}
-          aria-label={stats.userFavorite ? 'إزالة من المفضلة' : 'إضافة إلى المفضلة'}
+          aria-label={stats.userFavorite ? t('rating.removeFav') : t('rating.addFav')}
           className={`flex items-center justify-center rounded-full border transition p-1.5 disabled:cursor-not-allowed ${
             stats.userFavorite
               ? 'border-red-200 bg-red-50 text-red-500 dark:border-red-900 dark:bg-red-950/40'
@@ -104,11 +106,11 @@ export const ProductRating: React.FC<Props> = ({ productId, compact = false, ini
       </div>
 
       <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 whitespace-nowrap text-[11px] text-gray-500 dark:text-gray-400">
-        <span>{stats.votes > 0 ? `${formatAverage(stats.averageRating)} / 5` : 'لا توجد تقييمات'}</span>
+        <span>{stats.votes > 0 ? `${formatAverage(stats.averageRating)} / 5` : t('rating.none')}</span>
         <span className="text-yellow-500">•</span>
-        <span>{stats.votes} {stats.votes === 1 ? 'صوت' : 'أصوات'}</span>
+        <span>{t(stats.votes === 1 ? 'rating.vote' : 'rating.votes', { n: stats.votes })}</span>
         <span className="text-red-500">•</span>
-        <span>{stats.favorites} مفضلة</span>
+        <span>{t('rating.favorites', { n: stats.favorites })}</span>
       </div>
     </div>
   );

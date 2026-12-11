@@ -1,6 +1,9 @@
 const Category = require('../models/Category');
 const Project = require('../models/Project');
 const HttpError = require('../utils/httpError');
+const { sanitizeI18n, CATEGORY_FIELDS } = require('../services/i18n');
+
+const i18nOf = (body) => (body.i18n !== undefined ? { i18n: sanitizeI18n(body.i18n, CATEGORY_FIELDS) } : {});
 
 exports.getCategories = async (req, res) => {
   const categories = await Category.find().sort({ order: 1, createdAt: -1 }).lean();
@@ -11,13 +14,13 @@ exports.createCategory = async (req, res) => {
   const { name, image } = req.body;
   // الفئة الجديدة تظهر أولاً
   const first = await Category.findOne().sort({ order: 1 }).select('order').lean();
-  const category = await Category.create({ name, image, order: first ? first.order - 1 : 0 });
+  const category = await Category.create({ name, image, ...i18nOf(req.body), order: first ? first.order - 1 : 0 });
   res.status(201).json(category);
 };
 
 exports.updateCategory = async (req, res) => {
   const { name, image } = req.body;
-  const category = await Category.findByIdAndUpdate(req.params.id, { name, image }, { returnDocument: 'after', runValidators: true });
+  const category = await Category.findByIdAndUpdate(req.params.id, { name, image, ...i18nOf(req.body) }, { returnDocument: 'after', runValidators: true });
   if (!category) throw new HttpError(404, 'الفئة غير موجودة');
   res.json(category);
 };

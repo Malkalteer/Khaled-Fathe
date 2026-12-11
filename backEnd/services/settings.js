@@ -1,6 +1,7 @@
 const validator = require('validator');
 const SiteSettings = require('../models/SiteSettings');
 const HttpError = require('../utils/httpError');
+const { sanitizeI18n, SETTINGS_FIELDS } = require('./i18n');
 
 /** القيم الافتراضية = محتوى الموقع الحالي، فلا يتغير شيء حتى يعدّلها المدير */
 const DEFAULTS = Object.freeze({
@@ -79,6 +80,8 @@ const sanitize = (input = {}) => {
       return slide;
     }),
   };
+  // ترجمات النصوص (الإنجليزية/الألمانية/التركية)
+  out.i18n = sanitizeI18n(input && input.i18n, SETTINGS_FIELDS);
   return out;
 };
 
@@ -104,11 +107,22 @@ exports.getSettings = async () => {
 };
 
 exports.saveSettings = async (input) => {
-  const clean = sanitize(input);
+  // إذا لم تُرسل الترجمات (نسخة قديمة من لوحة التحكم) نحتفظ بالموجودة
+  const withI18n = input && input.i18n === undefined ? { ...input, i18n: (await exports.getSettings()).i18n } : input;
+  const clean = sanitize(withI18n);
   await SiteSettings.findByIdAndUpdate('site', { data: clean }, { upsert: true, setDefaultsOnInsert: true });
   cache = clean;
   cacheAt = Date.now();
   return clean;
 };
+
+/** النصوص القابلة للترجمة من الإعدادات (بنفس شكل قالب الترجمة) */
+exports.textsOf = (settings) => ({
+  contact: { address: settings.contact.address, workingHours: settings.contact.workingHours },
+  hero: { slides: settings.hero.slides },
+  store: settings.store,
+  footer: settings.footer,
+  seo: settings.seo,
+});
 
 exports._clearCache = () => { cache = null; };

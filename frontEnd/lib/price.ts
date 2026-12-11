@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { getLang, Lang } from './i18n';
 
 export interface PriceSource {
   price?: number;
@@ -37,16 +38,28 @@ export const useNow = (intervalMs = 1000, enabled = true) => {
 const plural = (n: number, one: string, two: string, few: string, many: string) =>
   n === 1 ? one : n === 2 ? two : n >= 3 && n <= 10 ? `${n} ${few}` : `${n} ${many}`;
 
-/** «ينتهي خلال يومين و5 ساعات» */
+type Units = { d: (n: number) => string; h: (n: number) => string; m: (n: number) => string; join: string; lessMin: string; over: string };
+const UNITS: Record<Lang, Units> = {
+  ar: {
+    d: (n) => plural(n, 'يوم', 'يومين', 'أيام', 'يوماً'), h: (n) => plural(n, 'ساعة', 'ساعتين', 'ساعات', 'ساعة'),
+    m: (n) => plural(n, 'دقيقة', 'دقيقتين', 'دقائق', 'دقيقة'), join: ' و', lessMin: 'أقل من دقيقة', over: 'انتهى',
+  },
+  en: { d: (n) => `${n} ${n === 1 ? 'day' : 'days'}`, h: (n) => `${n} ${n === 1 ? 'hour' : 'hours'}`, m: (n) => `${n} min`, join: ' ', lessMin: 'less than a minute', over: 'ended' },
+  de: { d: (n) => `${n} ${n === 1 ? 'Tag' : 'Tagen'}`, h: (n) => `${n} Std.`, m: (n) => `${n} Min.`, join: ' ', lessMin: 'weniger als einer Minute', over: 'beendet' },
+  tr: { d: (n) => `${n} gün`, h: (n) => `${n} saat`, m: (n) => `${n} dakika`, join: ' ', lessMin: '1 dakikadan az', over: 'sona erdi' },
+};
+
+/** «ينتهي خلال يومين و5 ساعات» / «2 days 5 hours» ... حسب لغة الموقع */
 export const formatRemaining = (ms: number) => {
-  if (ms <= 0) return 'انتهى';
-  const m = Math.floor(ms / 60000);
-  const d = Math.floor(m / 1440);
-  const h = Math.floor((m % 1440) / 60);
-  const min = m % 60;
-  if (d > 0) return [plural(d, 'يوم', 'يومين', 'أيام', 'يوماً'), h ? plural(h, 'ساعة', 'ساعتين', 'ساعات', 'ساعة') : ''].filter(Boolean).join(' و');
-  if (h > 0) return [plural(h, 'ساعة', 'ساعتين', 'ساعات', 'ساعة'), min ? plural(min, 'دقيقة', 'دقيقتين', 'دقائق', 'دقيقة') : ''].filter(Boolean).join(' و');
-  return min > 0 ? plural(min, 'دقيقة', 'دقيقتين', 'دقائق', 'دقيقة') : 'أقل من دقيقة';
+  const u = UNITS[getLang()] || UNITS.ar;
+  if (ms <= 0) return u.over;
+  const total = Math.floor(ms / 60000);
+  const d = Math.floor(total / 1440);
+  const h = Math.floor((total % 1440) / 60);
+  const min = total % 60;
+  if (d > 0) return [u.d(d), h ? u.h(h) : ''].filter(Boolean).join(u.join);
+  if (h > 0) return [u.h(h), min ? u.m(min) : ''].filter(Boolean).join(u.join);
+  return min > 0 ? u.m(min) : u.lessMin;
 };
 
 /** للعداد الكبير: [أيام، ساعات، دقائق، ثوانٍ] */

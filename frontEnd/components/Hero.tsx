@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useSettings } from '../context/SettingsContext';
+import { useI18n } from '../lib/i18n';
 import img1 from '../img/hero-1.webp';
 import img2 from '../img/hero-2.webp';
 import img3 from '../img/hero-3.webp';
@@ -15,17 +16,20 @@ const Hero: React.FC = () => {
   const timerRef = React.useRef<NodeJS.Timeout | null>(null);
 
   // الشرائح من «إعدادات الموقع» في لوحة التحكم؛ الشريحة بلا صورة تأخذ الصورة الافتراضية
-  const { hero } = useSettings();
+  const settings = useSettings();
+  const { hero } = settings;
+  const { t, lang } = useI18n();
+  const tr = (lang !== 'ar' && settings.i18n?.[lang]?.hero?.slides) || [];
   const defaultImages = [img1, img2, img3, img4];
   const slides = hero.slides.map((slide, i) => ({
     id: i + 1,
-    title: slide.title,
-    subtitle: slide.subtitle,
-    description: slide.description,
-    badge: slide.badge,
+    title: tr[i]?.title || slide.title,
+    subtitle: tr[i]?.subtitle || slide.subtitle,
+    description: tr[i]?.description || slide.description,
+    badge: tr[i]?.badge || slide.badge,
     image: slide.image || defaultImages[i % defaultImages.length],
-    buttonText1: slide.button1 || 'تواصل معنا',
-    buttonText2: slide.button2 || 'المتجر',
+    buttonText1: tr[i]?.button1 || slide.button1 || t('nav.contact'),
+    buttonText2: tr[i]?.button2 || slide.button2 || t('nav.store'),
   }));
 
   // Reset auto-play timer
@@ -125,7 +129,7 @@ return (
         {/* CONTENT */}
         <div
           key={`content-${currentSlide}`}
-          className={`order-1 lg:order-1 sm:order-2 text-center lg:text-right ${
+          className={`order-1 lg:order-1 sm:order-2 text-center lg:text-start ${
             direction === 'right'
               ? 'slide-content-enter'
               : 'slide-content-enter-left'
@@ -192,7 +196,7 @@ return (
 
               <div className="absolute bottom-3 left-3 sm:bottom-6 sm:left-6 bg-white/90 dark:bg-gray-900/90 backdrop-blur-md rounded-2xl px-4 sm:px-5 py-2.5 sm:py-3 shadow-lg">
                 <p className="text-[10px] sm:text-xs text-gray-500">
-                  الحالية
+                  {t('hero.current')}
                 </p>
                 <p className="text-sm sm:text-base font-bold text-gray-900 dark:text-white">
                   {slide.badge}
@@ -201,6 +205,7 @@ return (
 
               <button
                 onClick={prevSlide}
+                aria-label={t('common.previous')}
                 className="absolute left-2 sm:left-4 top-1/2 -translate-y-1/2 bg-white/90 dark:bg-gray-800/90 backdrop-blur-md p-2 sm:p-3 rounded-full shadow-lg hover:bg-primary-500 hover:text-white transition-all"
               >
                 <ChevronLeft size={18} className="sm:hidden" />
@@ -209,6 +214,7 @@ return (
 
               <button
                 onClick={nextSlide}
+                aria-label={t('common.next')}
                 className="absolute right-2 sm:right-4 top-1/2 -translate-y-1/2 bg-white/90 dark:bg-gray-800/90 backdrop-blur-md p-2 sm:p-3 rounded-full shadow-lg hover:bg-primary-500 hover:text-white transition-all"
               >
                 <ChevronRight size={18} className="sm:hidden" />
