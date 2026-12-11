@@ -2,13 +2,14 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo } fro
 import { DICTS, Dict } from '../locales';
 import { SITE_URL } from './config';
 
-export type Lang = 'ar' | 'en' | 'de' | 'tr';
+export type Lang = 'ar' | 'en' | 'de' | 'tr' | 'pt';
 
 export const LANGS: { code: Lang; name: string; short: string; dir: 'rtl' | 'ltr'; locale: string }[] = [
   { code: 'ar', name: 'العربية', short: 'AR', dir: 'rtl', locale: 'ar-EG' },
   { code: 'en', name: 'English', short: 'EN', dir: 'ltr', locale: 'en-US' },
   { code: 'de', name: 'Deutsch', short: 'DE', dir: 'ltr', locale: 'de-DE' },
   { code: 'tr', name: 'Türkçe', short: 'TR', dir: 'ltr', locale: 'tr-TR' },
+  { code: 'pt', name: 'Português', short: 'PT', dir: 'ltr', locale: 'pt-BR' },
 ];
 export const DEFAULT_LANG: Lang = 'ar';
 const PREFIXED = LANGS.filter((l) => l.code !== DEFAULT_LANG).map((l) => l.code);
@@ -45,7 +46,7 @@ const readSaved = (): Lang | null => {
 export const redirectToPreferredLanguage = (): boolean => {
   const { pathname, search, hash } = window.location;
   // لوحة التحكم بالعربية دائماً: /en/admin → /admin
-  if (/^\/(en|de|tr)\/admin(\/|$)/.test(pathname)) {
+  if (/^\/(en|de|tr|pt)\/admin(\/|$)/.test(pathname)) {
     window.location.replace(pathname.slice(3) + search + hash);
     return true;
   }

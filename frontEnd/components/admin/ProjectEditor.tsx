@@ -40,16 +40,16 @@ type FormState = {
 };
 
 /** ISO → قيمة حقل datetime-local بتوقيت المتصفح */
-const toLocalInput = (iso?: string | null) => {
+export const toLocalInput = (iso?: string | null) => {
   if (!iso) return '';
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return '';
   const pad = (n: number) => String(n).padStart(2, '0');
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 };
-const fromLocalInput = (value: string) => (value ? new Date(value).toISOString() : null);
+export const fromLocalInput = (value: string) => (value ? new Date(value).toISOString() : null);
 
-const DURATIONS = [
+export const DURATIONS = [
   { label: '24 ساعة', hours: 24 },
   { label: '3 أيام', hours: 72 },
   { label: 'أسبوع', hours: 168 },
@@ -442,7 +442,7 @@ const ProjectEditor: React.FC<Props> = ({ open, project, categories, onClose, on
         </section>
 
         <Translations
-          title="الترجمات (English / Deutsch / Türkçe)"
+          title="الترجمات (English / Deutsch / Türkçe / Português)"
           fields={TRANS_FIELDS}
           source={{ title: form.title, material: form.material, details: form.details, description: form.description }}
           value={trans}

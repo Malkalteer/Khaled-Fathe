@@ -122,6 +122,10 @@ const en: Dict = {
     onRequest: "Price on request",
     until: "until",
   },
+  promo: {
+    category: "{n}% off everything in this category",
+    site: "{n}% off all products",
+  },
   product: {
     about: "About this product",
     addToCart: "Add to cart",

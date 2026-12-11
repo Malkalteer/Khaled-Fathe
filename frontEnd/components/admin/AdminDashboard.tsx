@@ -2,7 +2,7 @@ import React, { createContext, useCallback, useContext, useEffect, useState } fr
 import { Link, NavLink, Route, Routes, useLocation } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
 import {
-  ExternalLink, FileText, FolderTree, LayoutDashboard, LogOut, Menu, MessageSquareQuote, Moon, Package, Settings, Sun, Users, X,
+  ExternalLink, FileText, FolderTree, LayoutDashboard, LogOut, Menu, MessageSquareQuote, Moon, Package, Percent, Settings, Sun, Users, X,
 } from 'lucide-react';
 import { api, AdminStats } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
@@ -14,6 +14,7 @@ import ReviewsPanel from './ReviewsPanel';
 import QuotesPanel from './QuotesPanel';
 import UsersPanel from './UsersPanel';
 import SettingsPanel from './SettingsPanel';
+import PromotionsPanel from './PromotionsPanel';
 
 interface AdminCtx {
   stats: AdminStats | null;
@@ -26,6 +27,7 @@ const NAV = [
   { to: '/admin', label: 'نظرة عامة', icon: LayoutDashboard, end: true },
   { to: '/admin/projects', label: 'الأعمال', icon: Package, count: (s: AdminStats) => s.projects },
   { to: '/admin/categories', label: 'الفئات', icon: FolderTree, count: (s: AdminStats) => s.categories },
+  { to: '/admin/promotions', label: 'الخصومات والعروض', icon: Percent },
   { to: '/admin/quotes', label: 'رسائل العملاء', icon: FileText, alert: (s: AdminStats) => s.newQuotes },
   { to: '/admin/reviews', label: 'التقييمات', icon: MessageSquareQuote, alert: (s: AdminStats) => s.pendingReviews },
   { to: '/admin/users', label: 'المستخدمون', icon: Users, count: (s: AdminStats) => s.users },
@@ -152,6 +154,7 @@ const AdminDashboard: React.FC<Props> = ({ theme, toggleTheme }) => {
               <Route index element={<Overview />} />
               <Route path="projects" element={<ProjectsPanel />} />
               <Route path="categories" element={<CategoriesPanel />} />
+              <Route path="promotions" element={<PromotionsPanel />} />
               <Route path="quotes" element={<QuotesPanel />} />
               <Route path="reviews" element={<ReviewsPanel />} />
               <Route path="users" element={<UsersPanel />} />

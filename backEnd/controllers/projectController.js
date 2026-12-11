@@ -3,7 +3,7 @@ const Category = require('../models/Category');
 const ProductInteraction = require('../models/ProductInteraction');
 const HttpError = require('../utils/httpError');
 const { withStats, getUserId } = require('../services/productStats');
-const { pricingOf, publicPricing } = require('../services/pricing');
+const { pricingOf, publicPricing, activePromotions } = require('../services/pricing');
 const { sanitizeI18n, PROJECT_FIELDS } = require('../services/i18n');
 
 const SORT = { order: 1, createdAt: -1 };
@@ -50,14 +50,16 @@ const ensureUniqueCode = async (code, exceptId) => {
 exports.getProjects = async (req, res) => {
   const projects = await Project.find({ hidden: { $ne: true } }).populate(POPULATE).sort(SORT).lean();
   const now = new Date();
-  res.json((await withStats(projects, getUserId(req))).map((p) => publicPricing(p, now)));
+  const promos = await activePromotions(now);
+  res.json((await withStats(projects, getUserId(req))).map((p) => publicPricing(p, now, promos)));
 };
 
 // GET /api/projects/admin — كل الأعمال بما فيها المخفية
 exports.getAdminProjects = async (req, res) => {
   const projects = await Project.find().populate(POPULATE).sort(SORT).lean();
   const now = new Date();
-  res.json((await withStats(projects)).map((p) => ({ ...p, ...pricingOf(p, now) })));
+  const promos = await activePromotions(now);
+  res.json((await withStats(projects)).map((p) => ({ ...p, ...pricingOf(p, now, promos) })));
 };
 
 // GET /api/projects/:id
@@ -66,7 +68,9 @@ exports.getProject = async (req, res) => {
   const isAdmin = Boolean(req.user && req.user.isAdmin);
   if (!project || (project.hidden && !isAdmin)) throw new HttpError(404, 'العمل غير موجود');
   const [withData] = await withStats([project], getUserId(req));
-  res.json(isAdmin ? { ...withData, ...pricingOf(withData) } : publicPricing(withData));
+  const now = new Date();
+  const promos = await activePromotions(now);
+  res.json(isAdmin ? { ...withData, ...pricingOf(withData, now, promos) } : publicPricing(withData, now, promos));
 };
 
 exports.createProject = async (req, res) => {

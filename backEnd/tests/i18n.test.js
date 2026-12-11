@@ -5,13 +5,13 @@ const gemini = require('../services/gemini');
 const { _clearCache } = require('../services/settings');
 
 const FENCE = '`'.repeat(3);
-const PREFIX = { en: 'EN:', de: 'DE:', tr: 'TR:' };
+const PREFIX = { en: 'EN:', de: 'DE:', tr: 'TR:', pt: 'PT:' };
 
 /** Gemini وهمي: يعيد كل نص مسبوقاً برمز اللغة، ويسجل الطلبات */
 /** يقرأ من الطلب اللغات المطلوبة والنصوص العربية */
 const parsePrompt = (req) => {
   const prompt = req.contents[0].parts[0].text;
-  const langs = ['en', 'de', 'tr'].filter((l) => prompt.includes(`("${l}")`));
+  const langs = ['en', 'de', 'tr', 'pt'].filter((l) => prompt.includes(`("${l}")`));
   return { langs, input: JSON.parse(prompt.slice(prompt.lastIndexOf('\n\n') + 2)) };
 };
 const echo = (lang, input) => Object.fromEntries(Object.entries(input).map(([k, v]) => [k, `${PREFIX[lang]} ${v}`]));
@@ -94,7 +94,7 @@ describe('multilingual content', () => {
     // رد داخل ```json مع نص إضافي، ومرة ملفوف داخل مفتاح اللغة
     fakeTranslator((langs, out) => 'Here you go:\n' + FENCE + 'json\n' + JSON.stringify(out) + '\n' + FENCE);
     const ok = await admin.post('/api/admin/translate').send({ texts: { t: 'باب' } });
-    expect(ok.body).toEqual({ en: { t: 'EN: باب' }, de: { t: 'DE: باب' }, tr: { t: 'TR: باب' } });
+    expect(ok.body).toEqual({ en: { t: 'EN: باب' }, de: { t: 'DE: باب' }, tr: { t: 'TR: باب' }, pt: { t: 'PT: باب' } });
 
     // نموذج لا يدعم thinkingLevel
     const calls = [];
@@ -118,13 +118,13 @@ describe('multilingual content', () => {
     gemini._setClient({ models: { generateContent: async (req) => {
       const { langs, input } = parsePrompt(req);
       asked.push(langs.join(','));
-      if (langs.length === 3) return { text: JSON.stringify(echoAll(['en', 'de'], input)) };
+      if (langs.length === 4) return { text: JSON.stringify(echoAll(['en', 'de', 'pt'], input)) };
       return { text: '{"tr": {"t": "TR: yar', candidates: [{ finishReason: 'MAX_TOKENS' }] };
     } } });
     const partial = await admin.post('/api/admin/translate').send({ texts: { t: 'باب' } });
     expect(partial.status).toBe(200);
-    expect(Object.keys(partial.body).sort()).toEqual(['de', 'en']);
-    expect(asked).toEqual(['en,de,tr', 'tr', 'tr']);
+    expect(Object.keys(partial.body).sort()).toEqual(['de', 'en', 'pt']);
+    expect(asked).toEqual(['en,de,tr,pt', 'tr', 'tr']);
   });
 
   test('translate-missing fills only what is missing and never overwrites manual translations', async () => {

@@ -2,8 +2,8 @@
  * ترجمات المحتوى الذي يكتبه المدير (العربية هي الأصل).
  * الشكل: { en: {...}, de: {...}, tr: {...} } — أي حقل فارغ يعني «اعرض العربية».
  */
-const LANGS = ['en', 'de', 'tr'];
-const LANG_NAMES = { en: 'English', de: 'German', tr: 'Turkish' };
+const LANGS = ['en', 'de', 'tr', 'pt'];
+const LANG_NAMES = { en: 'English', de: 'German', tr: 'Turkish', pt: 'Portuguese' };
 
 /*
  * القوالب: رقم = أقصى طول للنص، [قالب، أقصى عدد] = قائمة، وكائن = قسم متداخل.

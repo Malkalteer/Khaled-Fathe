@@ -240,13 +240,18 @@ const ProjectsPanel: React.FC = () => {
                   )}
                   {p.saleStatus === 'scheduled' && <span className="badge bg-sky-100 text-sky-700 dark:bg-sky-950 dark:text-sky-300">خصم مجدول يبدأ {new Date(p.saleStart || 0).toLocaleDateString('ar-EG', { day: 'numeric', month: 'short' })}</span>}
                   {p.saleStatus === 'expired' && <span className="badge bg-gray-200 text-gray-500 dark:bg-gray-700 dark:text-gray-400">خصم منتهي</span>}
+                  {p.onSale && p.saleSource && p.saleSource !== 'product' && (
+                    <span className="badge bg-violet-100 text-violet-700 dark:bg-violet-950 dark:text-violet-300" title="من صفحة «الخصومات والعروض»">
+                      {p.saleSource === 'site' ? 'عرض الموقع' : 'عرض الفئة'} <span dir="ltr">{p.discountPercent}%</span>
+                    </span>
+                  )}
                   {p.bestSeller && <span className="badge bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300"><Flame size={11} /> الأكثر مبيعاً</span>}
                 </div>
                 <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-500 dark:text-gray-400">
                   {p.code ? <span className="font-mono font-semibold text-gray-600 dark:text-gray-300" dir="ltr">#{p.code}</span> : <span className="font-semibold text-red-500">بدون كود</span>}
                   <span>{catName(p)}</span>
-                  {Number(p.price) > 0 && (p.saleStatus === 'active'
-                    ? <span><del className="text-gray-400">{Number(p.price).toFixed(2)}</del> <strong className="text-red-600">{Number(p.salePrice).toFixed(2)} $</strong></span>
+                  {Number(p.price) > 0 && (p.onSale || p.saleStatus === 'active'
+                    ? <span><del className="text-gray-400">{Number(p.price).toFixed(2)}</del> <strong className="text-red-600">{Number(p.onSale ? p.finalPrice : p.salePrice).toFixed(2)} $</strong></span>
                     : <span>{Number(p.price).toFixed(2)} $</span>)}
                   {p.votes ? <span className="inline-flex items-center gap-1"><Stars value={p.averageRating || 0} size={11} /> ({p.votes})</span> : <span>بدون تقييم</span>}
                   {p.favorites ? <span>❤ {p.favorites}</span> : null}

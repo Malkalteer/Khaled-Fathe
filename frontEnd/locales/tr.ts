@@ -122,6 +122,10 @@ const tr: Dict = {
     onRequest: "Fiyat talep üzerine",
     until: "bitiş:",
   },
+  promo: {
+    category: "Bu kategorideki tüm ürünlerde %{n} indirim",
+    site: "Tüm ürünlerde %{n} indirim",
+  },
   product: {
     about: "Ürün hakkında",
     addToCart: "Sepete ekle",

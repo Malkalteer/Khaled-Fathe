@@ -3,7 +3,7 @@ const ProductInteraction = require('../models/ProductInteraction');
 const Project = require('../models/Project');
 const HttpError = require('../utils/httpError');
 const { getStatsForProducts, withStats, getUserId } = require('../services/productStats');
-const { publicPricing } = require('../services/pricing');
+const { publicPricing, activePromotions } = require('../services/pricing');
 
 const ensureProjectExists = async (productId) => {
   if (!(await Project.exists({ _id: productId }))) throw new HttpError(404, 'العمل غير موجود');
@@ -28,7 +28,9 @@ exports.getUserFavorites = async (req, res) => {
     .populate('category', '_id name')
     .populate('categories', '_id name')
     .lean();
-  const data = (await withStats(projects, userId)).map((p) => publicPricing(p));
+  const now = new Date();
+  const promos = await activePromotions(now);
+  const data = (await withStats(projects, userId)).map((p) => publicPricing(p, now, promos));
   res.json(data.map((p) => ({
     _id: p._id,
     title: p.title,

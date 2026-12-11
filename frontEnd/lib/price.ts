@@ -46,6 +46,7 @@ const UNITS: Record<Lang, Units> = {
   },
   en: { d: (n) => `${n} ${n === 1 ? 'day' : 'days'}`, h: (n) => `${n} ${n === 1 ? 'hour' : 'hours'}`, m: (n) => `${n} min`, join: ' ', lessMin: 'less than a minute', over: 'ended' },
   de: { d: (n) => `${n} ${n === 1 ? 'Tag' : 'Tagen'}`, h: (n) => `${n} Std.`, m: (n) => `${n} Min.`, join: ' ', lessMin: 'weniger als einer Minute', over: 'beendet' },
+  pt: { d: (n) => `${n} ${n === 1 ? 'dia' : 'dias'}`, h: (n) => `${n} ${n === 1 ? 'hora' : 'horas'}`, m: (n) => `${n} min`, join: ' ', lessMin: 'menos de um minuto', over: 'encerrada' },
   tr: { d: (n) => `${n} gün`, h: (n) => `${n} saat`, m: (n) => `${n} dakika`, join: ' ', lessMin: '1 dakikadan az', over: 'sona erdi' },
 };
 

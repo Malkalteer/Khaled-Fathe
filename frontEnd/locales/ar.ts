@@ -121,6 +121,10 @@ const ar = {
     onRequest: "السعر عند الطلب",
     until: "حتى",
   },
+  promo: {
+    category: "خصم {n}% على كل منتجات هذه الفئة",
+    site: "خصم {n}% على كل المنتجات",
+  },
   product: {
     about: "عن المنتج",
     addToCart: "أضف للسلة",

@@ -6,7 +6,7 @@ const escapeXml = (value) => String(value).replace(/[<>&'"]/g, (c) => ({ '<': '&
 const siteUrl = () => (process.env.SITE_URL || 'https://khfdesign.cloud').replace(/\/$/, '');
 
 // العربية على الجذر، وباقي اللغات ببادئة /en /de /tr
-const LANGS = ['ar', 'en', 'de', 'tr'];
+const LANGS = ['ar', 'en', 'de', 'tr', 'pt'];
 const inLang = (base, path, lang) => `${base}${lang === 'ar' ? '' : `/${lang}`}${path === '/' && lang !== 'ar' ? '' : path}`;
 
 // GET /sitemap.xml — يُنشأ تلقائياً من الأعمال والفئات الموجودة
