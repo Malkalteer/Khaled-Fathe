@@ -146,6 +146,36 @@ describe('multilingual content', () => {
     expect(settings.i18n.en.seo.title).toMatch(/^EN: /);
   });
 
+  test('falls back to an available model when the configured one returns 404', async () => {
+    const admin = await login(await createUser({ isAdmin: true }));
+    const models = [];
+    const missing = JSON.stringify({ error: { code: 404, message: 'models/gemini-3-flash-preview is not found for API version v1, or is not supported for generateContent.', status: 'NOT_FOUND' } });
+    gemini._setClient({ models: { generateContent: async (req) => {
+      models.push(req.model);
+      if (req.model !== 'gemini-flash-latest') throw new Error(missing);
+      if (req.contents.length && /Translate every value/.test(req.contents[0].parts[0].text)) {
+        const { lang, input } = parsePrompt(req);
+        return { text: JSON.stringify(echo(lang, input)) };
+      }
+      return { text: 'Hi' };
+    } } });
+    process.env.GEMINI_MODEL = 'gemini-3-flash-preview';
+    try {
+      const res = await admin.post('/api/admin/translate').send({ texts: { t: 'باب' }, langs: ['en'] });
+      expect(res.status).toBe(200);
+      expect(res.body).toEqual({ en: { t: 'EN: باب' } });
+      expect(models.slice(0, 3)).toEqual(['gemini-3-flash-preview', 'gemini-2.5-flash', 'gemini-flash-latest']);
+      // النموذج الذي نجح يُتذكر: الطلب التالي (المساعد) يذهب إليه مباشرة
+      models.length = 0;
+      process.env.GEMINI_API_KEY = 'test';
+      const chat = await admin.post('/api/chat').send({ messages: [{ role: 'user', text: 'hello' }] });
+      expect(chat.body.text).toBe('Hi');
+      expect(models).toEqual(['gemini-flash-latest']);
+    } finally {
+      delete process.env.GEMINI_MODEL;
+    }
+  });
+
   test('chat replies in the visitor language and quotes remember it', async () => {
     const calls = [];
     gemini._setClient({ models: { generateContent: async (req) => { calls.push(req); return { text: 'Hi' }; } } });

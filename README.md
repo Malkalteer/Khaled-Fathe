@@ -48,7 +48,7 @@ npm run dev            # http://localhost:5000
 | `ADMIN_EMAIL` / `ADMIN_PASSWORD` | يُنشأ حساب المدير تلقائياً عند أول تشغيل |
 | `GOOGLE_CLIENT_ID` | اختياري — لتفعيل «المتابعة باستخدام Google» (من Google Cloud Console). بدونه يختفي الزر |
 | `GEMINI_API_KEY` | مفتاح المساعد الذكي (في الخادم فقط) |
-| `GEMINI_MODEL` | اختياري — الافتراضي `gemini-3-flash-preview` |
+| `GEMINI_MODEL` | اختياري — الافتراضي `gemini-2.5-flash`، وإن لم يكن النموذج متاحاً لمفتاحك ينتقل الخادم تلقائياً لنموذج متاح |
 | `MONGO_DNS_SERVERS` | اختياري — فقط إذا فشل الاتصال بـ `mongodb+srv` بسبب DNS |
 | `NODE_ENV` | `production` على الخادم الحقيقي (لتفعيل كوكيز `Secure`) |
 

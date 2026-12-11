@@ -1,5 +1,5 @@
 const HttpError = require('../utils/httpError');
-const { getClient, MODEL } = require('./gemini');
+const { getClient, generate } = require('./gemini');
 const { LANGS, LANG_NAMES } = require('./i18n');
 
 const MAX_CHARS = 20000;
@@ -28,9 +28,8 @@ const parseJson = (text) => {
 const describe = (error) => String((error && error.message) || error).replace(/\s+/g, ' ').slice(0, 300);
 
 /** لغة واحدة في كل طلب: رد أقصر = لا يُقطع. نقلل «التفكير» لأنه يستهلك من حد الرد */
-const translateOne = async (ai, input, lang) => {
-  const request = (config) => ai.models.generateContent({
-    model: MODEL(),
+const translateOne = async (input, lang) => {
+  const request = (config) => generate({
     contents: [{ role: 'user', parts: [{ text: `${PROMPT(lang)}\n\n${JSON.stringify(input)}` }] }],
     config: { responseMimeType: 'application/json', temperature: 0.2, maxOutputTokens: 32768, ...config },
   });
@@ -61,12 +60,12 @@ exports.translateTexts = async (texts, langs = LANGS) => {
   const input = Object.fromEntries(entries);
   if (JSON.stringify(input).length > MAX_CHARS) throw new HttpError(413, 'النص طويل جداً للترجمة دفعة واحدة');
 
-  const ai = await getClient();
+  await getClient();
   const results = await Promise.all(targets.map(async (lang) => {
     let lastError;
     for (let attempt = 0; attempt < 2; attempt++) {
       try {
-        return [lang, await translateOne(ai, input, lang)];
+        return [lang, await translateOne(input, lang)];
       } catch (error) {
         lastError = error;
         console.error(`Translate error [${lang}] attempt ${attempt + 1}:`, describe(error));
