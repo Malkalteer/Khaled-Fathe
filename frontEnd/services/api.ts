@@ -203,7 +203,7 @@ export const api = {
       apiFetch<Partial<Record<TransLang, Record<string, string>>>>('/api/admin/translate', { method: 'POST', body: { texts, langs } }),
     translationStatus: () => apiFetch<TranslationStatus>('/api/admin/translate/status'),
     translateMissing: () =>
-      apiFetch<{ done: { settings: boolean; categories: number; projects: number }; remaining: TranslationStatus }>('/api/admin/translate/missing', { method: 'POST' }),
+      apiFetch<{ done: { settings: boolean; categories: number; projects: number }; remaining: TranslationStatus; retryAfter?: number; daily?: boolean }>('/api/admin/translate/missing', { method: 'POST' }),
     projects: () => apiFetch<Project[]>('/api/projects/admin'),
     createProject: (proj: ProjectInput) => apiFetch<Project>('/api/projects', { method: 'POST', body: toPayload(proj) }),
     updateProject: (id: string, proj: ProjectInput) =>

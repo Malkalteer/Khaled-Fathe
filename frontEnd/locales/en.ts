@@ -240,6 +240,7 @@ const en: Dict = {
     second: "sec",
   },
   server: {
+    "المساعد مشغول حالياً بسبب كثرة الطلبات، حاول بعد دقيقة": "The assistant is busy right now, please try again in a minute",
     "أرسلت طلبات كثيرة، حاول بعد ساعة": "Too many requests, try again in an hour",
     "الاسم مطلوب": "Name is required",
     "الاسم يجب أن يكون بين 2 و80 حرفاً": "Name must be 2 to 80 characters",

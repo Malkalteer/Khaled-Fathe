@@ -8,28 +8,30 @@ const FENCE = '`'.repeat(3);
 const PREFIX = { en: 'EN:', de: 'DE:', tr: 'TR:' };
 
 /** Gemini وهمي: يعيد كل نص مسبوقاً برمز اللغة، ويسجل الطلبات */
-const NAMES = { English: 'en', German: 'de', Turkish: 'tr' };
+/** يقرأ من الطلب اللغات المطلوبة والنصوص العربية */
 const parsePrompt = (req) => {
   const prompt = req.contents[0].parts[0].text;
-  const lang = NAMES[/into (English|German|Turkish)/.exec(prompt)[1]];
-  return { lang, input: JSON.parse(prompt.slice(prompt.lastIndexOf('\n\n') + 2)) };
+  const langs = ['en', 'de', 'tr'].filter((l) => prompt.includes(`("${l}")`));
+  return { langs, input: JSON.parse(prompt.slice(prompt.lastIndexOf('\n\n') + 2)) };
 };
 const echo = (lang, input) => Object.fromEntries(Object.entries(input).map(([k, v]) => [k, `${PREFIX[lang]} ${v}`]));
+const echoAll = (langs, input) => Object.fromEntries(langs.map((l) => [l, echo(l, input)]));
 
 /** Gemini وهمي: يعيد كل نص مسبوقاً برمز اللغة، ويسجل الطلبات */
-const fakeTranslator = (shape = (lang, out) => JSON.stringify(out)) => {
+const fakeTranslator = (shape = (langs, out) => JSON.stringify(out)) => {
   const calls = [];
   gemini._setClient({
     models: {
       generateContent: async (req) => {
         calls.push(req);
-        const { lang, input } = parsePrompt(req);
-        return { text: shape(lang, echo(lang, input)) };
+        const { langs, input } = parsePrompt(req);
+        return { text: shape(langs, echoAll(langs, input)) };
       },
     },
   });
   return calls;
 };
+const quotaError = (perDay) => new Error(JSON.stringify({ error: { code: 429, message: `You exceeded your current quota. Quota exceeded for metric: generate_content_free_tier_requests, limit: 15, ${perDay ? 'GenerateRequestsPerDayPerProjectPerModel-FreeTier' : 'Generate content requests per minute limit exceeded'}.\nPlease retry in 35.08s.`, status: 'RESOURCE_EXHAUSTED' } }));
 
 describe('multilingual content', () => {
   beforeEach(() => _clearCache());
@@ -82,7 +84,7 @@ describe('multilingual content', () => {
     const res = await admin.post('/api/admin/translate').send({ texts: { title: 'طاولة', description: 'خشب زان' }, langs: ['en', 'tr'] });
     expect(res.status).toBe(200);
     expect(res.body).toEqual({ en: { title: 'EN: طاولة', description: 'EN: خشب زان' }, tr: { title: 'TR: طاولة', description: 'TR: خشب زان' } });
-    expect(calls).toHaveLength(2);
+    expect(calls).toHaveLength(1);
     expect(calls[0].config.responseMimeType).toBe('application/json');
     expect(calls[0].config.thinkingConfig).toEqual({ thinkingLevel: 'LOW' });
   });
@@ -90,7 +92,7 @@ describe('multilingual content', () => {
   test('translation tolerates fenced/wrapped replies, falls back without thinking, and reports real errors', async () => {
     const admin = await login(await createUser({ isAdmin: true }));
     // رد داخل ```json مع نص إضافي، ومرة ملفوف داخل مفتاح اللغة
-    fakeTranslator((lang, out) => (lang === 'en' ? 'Here you go:\n' + FENCE + 'json\n' + JSON.stringify(out) + '\n' + FENCE : JSON.stringify({ [lang]: out })));
+    fakeTranslator((langs, out) => 'Here you go:\n' + FENCE + 'json\n' + JSON.stringify(out) + '\n' + FENCE);
     const ok = await admin.post('/api/admin/translate').send({ texts: { t: 'باب' } });
     expect(ok.body).toEqual({ en: { t: 'EN: باب' }, de: { t: 'DE: باب' }, tr: { t: 'TR: باب' } });
 
@@ -99,8 +101,8 @@ describe('multilingual content', () => {
     gemini._setClient({ models: { generateContent: async (req) => {
       calls.push(req);
       if (req.config.thinkingConfig) throw new Error('Thinking level is not supported for this model.');
-      const { lang, input } = parsePrompt(req);
-      return { text: JSON.stringify(echo(lang, input)) };
+      const { input } = parsePrompt(req);
+      return { text: JSON.stringify(echo('de', input)) }; // لغة واحدة بدون مفتاح اللغة
     } } });
     const fallback = await admin.post('/api/admin/translate').send({ texts: { t: 'باب' }, langs: ['de'] });
     expect(fallback.body).toEqual({ de: { t: 'DE: باب' } });
@@ -111,18 +113,22 @@ describe('multilingual content', () => {
     expect(bad.status).toBe(502);
     expect(bad.body.message).toMatch(/API key not valid/);
 
-    // رد مقطوع للغة واحدة فقط: الباقي يُترجم
+    // رد ناقص (التركية مفقودة) ثم ردود مقطوعة: نحتفظ بما وصل ونطلب الناقص فقط
+    const asked = [];
     gemini._setClient({ models: { generateContent: async (req) => {
-      const { lang, input } = parsePrompt(req);
-      return lang === 'tr' ? { text: '{"t": "TR: yar', candidates: [{ finishReason: 'MAX_TOKENS' }] } : { text: JSON.stringify(echo(lang, input)) };
+      const { langs, input } = parsePrompt(req);
+      asked.push(langs.join(','));
+      if (langs.length === 3) return { text: JSON.stringify(echoAll(['en', 'de'], input)) };
+      return { text: '{"tr": {"t": "TR: yar', candidates: [{ finishReason: 'MAX_TOKENS' }] };
     } } });
     const partial = await admin.post('/api/admin/translate').send({ texts: { t: 'باب' } });
     expect(partial.status).toBe(200);
     expect(Object.keys(partial.body).sort()).toEqual(['de', 'en']);
+    expect(asked).toEqual(['en,de,tr', 'tr', 'tr']);
   });
 
   test('translate-missing fills only what is missing and never overwrites manual translations', async () => {
-    fakeTranslator();
+    const calls = fakeTranslator();
     const admin = await login(await createUser({ isAdmin: true }));
     const project = await createProject({ title: 'كرسي', description: 'مريح', details: ['زان'], i18n: { en: { title: 'Chair (manual)' } } });
     const category = await Category.findById(project.category);
@@ -134,6 +140,8 @@ describe('multilingual content', () => {
     expect(res.status).toBe(200);
     expect(res.body.done).toEqual({ settings: true, categories: 1, projects: 1 });
     expect(res.body.remaining).toEqual({ projects: 0, categories: 0, settings: false });
+    // كل شيء في طلب Gemini واحد لتوفير الحصة المجانية
+    expect(calls).toHaveLength(1);
 
     const p = await Project.findById(project._id).lean();
     expect(p.i18n.en).toEqual({ title: 'Chair (manual)', description: 'EN: مريح', details: ['EN: زان'] });
@@ -154,8 +162,8 @@ describe('multilingual content', () => {
       models.push(req.model);
       if (req.model !== 'gemini-flash-latest') throw new Error(missing);
       if (req.contents.length && /Translate every value/.test(req.contents[0].parts[0].text)) {
-        const { lang, input } = parsePrompt(req);
-        return { text: JSON.stringify(echo(lang, input)) };
+        const { langs, input } = parsePrompt(req);
+        return { text: JSON.stringify(echoAll(langs, input)) };
       }
       return { text: 'Hi' };
     } } });
@@ -174,6 +182,41 @@ describe('multilingual content', () => {
     } finally {
       delete process.env.GEMINI_MODEL;
     }
+  });
+
+  test('rate limits: tries other models, then reports the wait time (bulk) or a clear daily-limit message', async () => {
+    const admin = await login(await createUser({ isAdmin: true }));
+    await createProject({ title: 'كرسي' });
+
+    // النموذج الأول تجاوز حده، والثاني يعمل
+    const models = [];
+    gemini._setClient({ models: { generateContent: async (req) => {
+      models.push(req.model);
+      if (models.length === 1) throw quotaError(false);
+      const { langs, input } = parsePrompt(req);
+      return { text: JSON.stringify(echoAll(langs, input)) };
+    } } });
+    const ok = await admin.post('/api/admin/translate').send({ texts: { t: 'باب' }, langs: ['en'] });
+    expect(ok.body).toEqual({ en: { t: 'EN: باب' } });
+    expect(models[1]).not.toBe(models[0]);
+
+    // كل النماذج تجاوزت الحد في الدقيقة: الترجمة الشاملة تعيد مدة الانتظار ولا تحفظ شيئاً ناقصاً
+    gemini._setClient({ models: { generateContent: async () => { throw quotaError(false); } } });
+    const bulk = await admin.post('/api/admin/translate/missing');
+    expect(bulk.status).toBe(200);
+    expect(bulk.body.retryAfter).toBe(36);
+    expect(bulk.body.remaining.projects).toBe(1);
+
+    // الحد اليومي: لا انتظار، ورسالة واضحة
+    gemini._setClient({ models: { generateContent: async () => { throw quotaError(true); } } });
+    const daily = await admin.post('/api/admin/translate').send({ texts: { t: 'باب' } });
+    expect(daily.status).toBe(429);
+    expect(daily.body.message).toMatch(/الحد اليومي/);
+
+    // المساعد الذكي: رسالة «مشغول» بدل خطأ عام
+    process.env.GEMINI_API_KEY = 'test';
+    const chat = await admin.post('/api/chat').send({ messages: [{ role: 'user', text: 'hi' }] });
+    expect(chat.status).toBe(429);
   });
 
   test('chat replies in the visitor language and quotes remember it', async () => {
