@@ -26,7 +26,7 @@ exports.chat = async (req, res) => {
     throw new HttpError(400, 'آخر رسالة يجب أن تكون من المستخدم');
   }
 
-  const ai = await gemini.getClient();
+  await gemini.getClient();
   const { contact } = await getSettings();
   // الزائر من النسخة الإنجليزية/الألمانية/التركية يحصل على الرد بلغته
   const languageLine = REPLY_LANGUAGE[req.body.lang]
@@ -34,8 +34,7 @@ exports.chat = async (req, res) => {
     : '';
   const contactLine = `Contact: WhatsApp +${contact.whatsapp}${contact.email ? `, email ${contact.email}` : ''}${contact.address ? `, address ${contact.address}` : ''}.`;
   try {
-    const response = await ai.models.generateContent({
-      model: gemini.MODEL(),
+    const response = await gemini.generate({
       contents: messages.map((m) => ({ role: m.role, parts: [{ text: m.text }] })),
       config: { systemInstruction: [SYSTEM_INSTRUCTION, contactLine, languageLine].filter(Boolean).join('\n'), maxOutputTokens: 800, temperature: 0.6 },
     });
