@@ -236,4 +236,58 @@ export const PRIVACY: Record<Lang, PrivacyContent> = {
     email: 'E-posta:',
     whatsapp: 'WhatsApp:',
   },
+  pt: {
+    title: 'Política de Privacidade',
+    metaDescription: 'Como a KHF Designs coleta, usa e protege seus dados.',
+    updated: 'Última atualização: 3 de dezembro de 2026',
+    intro: ['Esta política explica como o site', '({site}), de propriedade do Eng. Khaled Fathy, coleta, usa e protege seus dados pessoais quando você usa o site.'],
+    sections: [
+      {
+        title: '1. Dados que coletamos',
+        items: [
+          ['Ao criar uma conta:', 'seu nome, e-mail, número de telefone e senha (armazenada criptografada; ninguém pode lê-la).'],
+          ['Ao entrar com o Google:', 'recebemos do Google apenas seu nome, e-mail, foto de perfil e ID da conta. Nunca recebemos sua senha do Google nem outros dados da sua conta.'],
+          ['Ao entrar em contato conosco:', 'seu nome, telefone, e-mail (opcional), sua mensagem e o arquivo de design que você anexar.'],
+          ['Ao usar o site:', 'suas avaliações de produtos, favoritos, comentários publicados e seu carrinho (salvo apenas no seu navegador).'],
+          ['Dados técnicos:', 'seu endereço IP e registros técnicos temporários para proteção contra ataques.'],
+        ],
+      },
+      {
+        title: '2. Como usamos seus dados',
+        items: [
+          'Criar sua conta, permitir que você entre e mantê-la segura.',
+          'Responder às suas mensagens e solicitações, preparar orçamentos e atender pedidos.',
+          'Exibir avaliações de produtos e comentários de clientes (seu nome aparece com seu comentário após aprovação da administração).',
+          'Proteger o site contra abusos.',
+        ],
+        paragraphs: ['Não vendemos, não alugamos e não usamos seus dados para publicidade.'],
+      },
+      {
+        title: '3. Cookies',
+        paragraphs: ['Usamos apenas cookies essenciais para manter você conectado (são protegidos e não podem ser lidos pela página). Não usamos cookies de rastreamento ou publicidade. Seu navegador também guarda suas preferências, como modo escuro, idioma e carrinho.'],
+      },
+      {
+        title: '4. Compartilhamento de dados',
+        items: [
+          ['WhatsApp:', 'ao tocar em “Comprar pelo WhatsApp” ou “Fale conosco no WhatsApp”, uma mensagem pronta é aberta no WhatsApp e só é enviada quando você toca em enviar.'],
+          ['Google:', 'apenas para verificar sua identidade se você escolher entrar com o Google.'],
+          ['Assistente de IA:', 'as perguntas que você escreve são enviadas ao Google Gemini para gerar a resposta.'],
+          'Podemos compartilhar dados se uma autoridade legal competente solicitar.',
+        ],
+      },
+      {
+        title: '5. Onde seus dados são armazenados e como são protegidos',
+        paragraphs: ['Dados e arquivos são armazenados em nossos próprios servidores; a conexão é sempre criptografada com HTTPS. Apenas a equipe de administração pode acessar os arquivos de design enviados.'],
+      },
+      {
+        title: '6. Seus direitos e exclusão de dados',
+        paragraphs: ['Você pode solicitar a qualquer momento acesso, correção ou exclusão da sua conta e de todos os seus dados, escrevendo para nós por e-mail ou WhatsApp (abaixo); atendemos o pedido em até 7 dias. Se você se cadastrou com o Google, também pode remover o acesso do site nas configurações da sua conta Google.'],
+      },
+      { title: '7. Crianças', paragraphs: ['O site não se destina a menores de 13 anos e não coletamos dados deles intencionalmente.'] },
+      { title: '8. Alterações nesta política', paragraphs: ['Podemos atualizar esta política; a data da última atualização aparece no topo da página.'] },
+    ],
+    contactTitle: '9. Fale conosco',
+    email: 'E-mail:',
+    whatsapp: 'WhatsApp:',
+  },
 };

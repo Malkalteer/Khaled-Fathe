@@ -9,7 +9,7 @@ export interface HeroSlide {
   button2: string;
 }
 
-export type TransLang = 'en' | 'de' | 'tr';
+export type TransLang = 'en' | 'de' | 'tr' | 'pt';
 /** ترجمات النصوص التي يكتبها المدير (ما لم يُترجم يظهر بالعربية) */
 export interface SettingsTranslation {
   contact?: { address?: string; workingHours?: string };

@@ -42,6 +42,7 @@ app.use("/api/chat", require("./routes/chat"));
 app.use("/api/quotes", require("./routes/quotes"));
 app.use("/api/admin", require("./routes/admin"));
 app.use("/api/settings", require("./routes/settings"));
+app.use("/api/promotions", require("./routes/promotions"));
 app.get("/sitemap.xml", sitemap);
 
 // الصور المرفوعة (محفوظة على السيرفر). أسماؤها عشوائية ولا تتغير، لذلك تُخزَّن في المتصفح لمدة سنة.

@@ -7,6 +7,7 @@ export const TRANS_LANGS: { code: TransLang; label: string; flag: string }[] = [
   { code: 'en', label: 'English', flag: 'EN' },
   { code: 'de', label: 'Deutsch', flag: 'DE' },
   { code: 'tr', label: 'Türkçe', flag: 'TR' },
+  { code: 'pt', label: 'Português', flag: 'PT' },
 ];
 
 export interface TransField {
@@ -21,7 +22,7 @@ export interface TransField {
 
 /** قيم النماذج: لكل لغة خريطة مسطحة من النصوص (القوائم كأسطر) */
 export type TransValues = Record<TransLang, Record<string, string>>;
-export const emptyTrans = (): TransValues => ({ en: {}, de: {}, tr: {} });
+export const emptyTrans = (): TransValues => ({ en: {}, de: {}, tr: {}, pt: {} });
 
 const getPath = (obj: unknown, path: string): unknown =>
   path.split('.').reduce<unknown>((o, k) => (o && typeof o === 'object' ? (o as Record<string, unknown>)[k] : undefined), obj);
@@ -104,7 +105,7 @@ const Translations: React.FC<Props> = ({ fields, source, value, onChange, title 
     setBusy(true);
     try {
       const result = await api.admin.translate(texts, langs);
-      const next: TransValues = { en: { ...value.en }, de: { ...value.de }, tr: { ...value.tr } };
+      const next: TransValues = { en: { ...value.en }, de: { ...value.de }, tr: { ...value.tr }, pt: { ...value.pt } };
       let count = 0;
       for (const lang of langs) {
         for (const [k, v] of Object.entries(result[lang] || {})) {

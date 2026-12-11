@@ -1,5 +1,6 @@
 const Category = require('../models/Category');
 const Project = require('../models/Project');
+const Promotion = require('../models/Promotion');
 const HttpError = require('../utils/httpError');
 const { sanitizeI18n, CATEGORY_FIELDS } = require('../services/i18n');
 
@@ -41,5 +42,6 @@ exports.deleteCategory = async (req, res) => {
   }
   const deleted = await Category.findByIdAndDelete(req.params.id);
   if (!deleted) throw new HttpError(404, 'الفئة غير موجودة');
+  await Promotion.deleteMany({ category: deleted._id });
   res.json({ success: true });
 };

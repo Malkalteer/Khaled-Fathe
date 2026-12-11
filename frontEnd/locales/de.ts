@@ -122,6 +122,10 @@ const de: Dict = {
     onRequest: "Preis auf Anfrage",
     until: "bis",
   },
+  promo: {
+    category: "{n}% Rabatt auf alles in dieser Kategorie",
+    site: "{n}% Rabatt auf alle Produkte",
+  },
   product: {
     about: "Über dieses Produkt",
     addToCart: "In den Warenkorb",

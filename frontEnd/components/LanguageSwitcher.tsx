@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Check, Globe } from 'lucide-react';
 import { LANGS, useI18n } from '../lib/i18n';
 
-/** زر اختيار اللغة: العربية / English / Deutsch / Türkçe */
+/** زر اختيار اللغة: العربية / English / Deutsch / Türkçe / Português */
 const LanguageSwitcher: React.FC<{ compact?: boolean; className?: string }> = ({ compact = false, className = '' }) => {
   const { lang, setLang, t } = useI18n();
   const [open, setOpen] = useState(false);

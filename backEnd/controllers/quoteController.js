@@ -10,7 +10,7 @@ exports.ALLOWED_EXTENSIONS = ['.dxf', '.stl', '.dwg', '.svg', '.pdf', '.step', '
 // POST /api/quotes  (multipart/form-data) — طلب عرض سعر مع ملف تصميم اختياري
 exports.createQuote = async (req, res) => {
   const { name, phone, email, message, product } = req.body;
-  const lang = ['en', 'de', 'tr'].includes(req.body.lang) ? req.body.lang : 'ar';
+  const lang = ['en', 'de', 'tr', 'pt'].includes(req.body.lang) ? req.body.lang : 'ar';
   if (!req.file && !(message && message.trim())) {
     throw new HttpError(400, 'أرفق ملف التصميم أو اكتب وصفاً للمشروع');
   }

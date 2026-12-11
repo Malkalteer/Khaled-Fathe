@@ -2,7 +2,7 @@ import { apiFetch } from './http';
 import type { SiteSettings } from '../lib/siteSettings';
 import { localized } from '../lib/i18n';
 
-export type TransLang = 'en' | 'de' | 'tr';
+export type TransLang = 'en' | 'de' | 'tr' | 'pt';
 export interface TranslationStatus { projects: number; categories: number; settings: boolean }
 export type Translations<F extends string> = Partial<Record<TransLang, Partial<Record<F, string>>>>;
 
@@ -43,6 +43,8 @@ export interface Project extends ProductStats {
   finalPrice?: number;
   discountPercent?: number;
   saleStatus?: 'none' | 'scheduled' | 'active' | 'expired';
+  /** مصدر الخصم المطبّق: المنتج نفسه أو عرض فئة أو عرض الموقع */
+  saleSource?: 'product' | 'category' | 'site';
   material?: string;
   dimensions?: string;
   details?: string[];
@@ -54,7 +56,7 @@ export interface Project extends ProductStats {
   createdAt?: string;
 }
 
-export type ProjectInput = Omit<Project, '_id' | keyof ProductStats | 'order' | 'createdAt' | 'onSale' | 'finalPrice' | 'discountPercent' | 'saleStatus'>;
+export type ProjectInput = Omit<Project, '_id' | keyof ProductStats | 'order' | 'createdAt' | 'onSale' | 'finalPrice' | 'discountPercent' | 'saleStatus' | 'saleSource'>;
 
 export interface User {
   id: string;
@@ -98,9 +100,23 @@ export interface QuoteRequest {
   status: QuoteStatus;
   adminNote?: string;
   /** لغة الموقع التي راسلك منها الزبون */
-  lang?: 'ar' | 'en' | 'de' | 'tr';
+  lang?: 'ar' | 'en' | 'de' | 'tr' | 'pt';
   createdAt: string;
 }
+
+/** عرض خصم بنسبة مئوية على كل الموقع أو على فئة */
+export interface Promotion {
+  _id: string;
+  scope: 'site' | 'category';
+  category?: string | Pick<Category, '_id' | 'name'> | null;
+  percent: number;
+  start?: string | null;
+  end: string;
+  enabled?: boolean;
+  note?: string;
+  status?: 'active' | 'scheduled' | 'expired' | 'paused';
+}
+export type PromotionInput = Omit<Promotion, '_id' | 'status' | 'category'> & { category?: string | null };
 
 export interface AdminStats {
   users: number;
@@ -188,6 +204,10 @@ export const api = {
   /** fresh=true يتجاوز ذاكرة المتصفح المؤقتة (بعد الحفظ أو الترجمة من لوحة التحكم) */
   getSettings: (fresh = false) => apiFetch<SiteSettings>('/api/settings', { noRefresh: true, ...(fresh ? { cache: 'no-cache' as RequestCache } : {}) }),
 
+  // ---------- Promotions ----------
+  /** العروض الفعّالة الآن (شريط العروض وبطاقات الفئات) */
+  getActivePromotions: () => apiFetch<Promotion[]>('/api/promotions/active', { noRefresh: true }),
+
   // ---------- Chat ----------
   chat: (messages: { role: 'user' | 'model'; text: string }[], lang?: string) =>
     apiFetch<{ text: string }>('/api/chat', { method: 'POST', body: { messages, ...(lang && lang !== 'ar' ? { lang } : {}) } }),
@@ -199,7 +219,7 @@ export const api = {
   admin: {
     stats: () => apiFetch<AdminStats>('/api/admin/stats'),
     /** ترجمة تلقائية عبر Gemini (لا تحفظ شيئاً) */
-    translate: (texts: Record<string, string>, langs: TransLang[] = ['en', 'de', 'tr']) =>
+    translate: (texts: Record<string, string>, langs: TransLang[] = ['en', 'de', 'tr', 'pt']) =>
       apiFetch<Partial<Record<TransLang, Record<string, string>>>>('/api/admin/translate', { method: 'POST', body: { texts, langs } }),
     translationStatus: () => apiFetch<TranslationStatus>('/api/admin/translate/status'),
     translateMissing: () =>
@@ -228,6 +248,11 @@ export const api = {
       if (!data.url) throw new Error('لم يُرجع الخادم رابط الصورة');
       return data.url;
     },
+
+    promotions: () => apiFetch<Promotion[]>('/api/promotions'),
+    createPromotion: (p: PromotionInput) => apiFetch<Promotion>('/api/promotions', { method: 'POST', body: p }),
+    updatePromotion: (id: string, p: PromotionInput) => apiFetch<Promotion>(`/api/promotions/${id}`, { method: 'PUT', body: p }),
+    deletePromotion: (id: string) => apiFetch(`/api/promotions/${id}`, { method: 'DELETE' }),
 
     saveSettings: (settings: SiteSettings) => apiFetch<SiteSettings>('/api/settings', { method: 'PUT', body: settings }),
     settingsDefaults: () => apiFetch<SiteSettings>('/api/settings/defaults'),

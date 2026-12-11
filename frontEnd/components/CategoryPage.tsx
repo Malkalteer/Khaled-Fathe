@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
+import PromoBanner from './PromoBanner';
 import { ArrowRight, Search } from 'lucide-react';
 import { Helmet } from 'react-helmet-async';
 import { api, Category, Project, categoryNameOf, inCategory } from '../services/api';
@@ -83,6 +84,8 @@ const CategoryPage: React.FC = () => {
             <span>{t('store.backToStore')}</span>
           </button>
         </div>
+
+        <PromoBanner categoryId={categoryId} className="mb-6" />
 
         {/* الفئات + البحث والترتيب */}
         <div className="flex flex-col lg:flex-row gap-4 mb-10">

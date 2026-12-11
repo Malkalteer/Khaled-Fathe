@@ -2,6 +2,8 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Flame, Store } from 'lucide-react';
 import { api, Category, Project, categoryIdOf, categoryIdsOf } from '../services/api';
+import PromoBanner from './PromoBanner';
+import { bestPercentFor, useActivePromotions } from '../lib/promotions';
 import ProductCard from './ProductCard';
 import { useSettings } from '../context/SettingsContext';
 import { useI18n } from '../lib/i18n';
@@ -16,6 +18,7 @@ const Portfolio: React.FC = () => {
   const settings = useSettings();
   const { store } = settings;
   const { t, tl, lang } = useI18n();
+  const promos = useActivePromotions();
   const st: Partial<typeof store> = (lang !== 'ar' && settings.i18n?.[lang]?.store) || {};
 
   useEffect(() => {
@@ -64,6 +67,8 @@ const Portfolio: React.FC = () => {
           <div className="w-24 h-1 bg-primary-600 mx-auto rounded-full"></div>
         </div>
 
+        <PromoBanner className="mb-10" />
+
         {loading ? (
           <div className="flex justify-center items-center py-20">
             <div className="w-12 h-12 border-4 border-primary-600 border-t-transparent rounded-full animate-spin"></div>
@@ -111,6 +116,11 @@ const Portfolio: React.FC = () => {
                       className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 group-hover:scale-110"
                     />
                     <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/10 to-transparent" />
+                    {bestPercentFor(promos, cat._id) > 0 && (
+                      <span className="absolute top-3 start-3 rounded-full bg-red-600 px-2.5 py-1 text-sm font-bold text-white shadow" dir="ltr">
+                        -{bestPercentFor(promos, cat._id)}%
+                      </span>
+                    )}
                     <div className="absolute inset-x-0 bottom-0 p-4 md:p-5">
                       <h3 className="text-lg md:text-2xl font-bold text-white">{tl(cat, 'name')}</h3>
                       <span className="text-xs md:text-sm text-white/80">{t('store.productsCount', { n: countByCategory[cat._id] || 0 })}</span>

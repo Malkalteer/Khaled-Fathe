@@ -87,7 +87,7 @@ const AdminRoute: React.FC<ThemeProps> = (props) => {
   const { user, isAdmin, checking } = useAuth();
   // لوحة التحكم بالعربية دائماً وعلى الرابط بدون بادئة لغة
   if (langFromPath() !== 'ar') {
-    window.location.replace(window.location.pathname.replace(/^\/(en|de|tr)/, '') + window.location.search);
+    window.location.replace(window.location.pathname.replace(/^\/(en|de|tr|pt)/, '') + window.location.search);
     return <PageLoader />;
   }
   if (checking && !user) return <PageLoader />;
