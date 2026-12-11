@@ -10,7 +10,7 @@ exports.notFound = (req, res) => {
 // eslint-disable-next-line no-unused-vars
 exports.errorHandler = (err, req, res, next) => {
   if (err instanceof HttpError) {
-    return res.status(err.status).json({ message: err.message });
+    return res.status(err.status).json({ message: err.message, ...(err.retryAfter ? { retryAfter: err.retryAfter } : {}) });
   }
   if (err instanceof mongoose.Error.CastError) {
     return res.status(400).json({ message: "معرّف غير صالح" });

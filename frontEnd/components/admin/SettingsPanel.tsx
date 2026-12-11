@@ -111,6 +111,7 @@ const SettingsPanel: React.FC = () => {
   const [savedTrans, setSavedTrans] = useState<TransValues>(emptyTrans);
   const [status, setStatus] = useState<TranslationStatus | null>(null);
   const [bulk, setBulk] = useState(false);
+  const [bulkNote, setBulkNote] = useState('');
 
   const loadSettings = (s: SiteSettings) => {
     setSaved(s);
@@ -178,23 +179,42 @@ const SettingsPanel: React.FC = () => {
     const ok = await confirm({ title: 'ترجمة كل المحتوى تلقائياً؟', message: 'سيُترجم كل نص ليس له ترجمة (المنتجات والفئات ونصوص الموقع) إلى الإنجليزية والألمانية والتركية ويُحفظ مباشرة. الترجمات التي كتبتها بنفسك لن تتغير.', confirmText: 'ابدأ' });
     if (!ok) return;
     setBulk(true);
+    const leftOf = (r: TranslationStatus) => r.projects + r.categories + (r.settings ? 1 : 0);
     try {
       let remaining: TranslationStatus | null = null;
-      for (let round = 0; round < 60; round++) {
+      let stalls = 0;
+      for (let round = 0; round < 80; round++) {
+        setBulkNote('جاري الترجمة...');
         const res = await api.admin.translateMissing();
         remaining = res.remaining;
         setStatus(res.remaining);
-        const left = res.remaining.projects + res.remaining.categories + (res.remaining.settings ? 1 : 0);
-        if (!left || (!res.done.projects && !res.done.categories && !res.done.settings)) break;
+        if (!leftOf(res.remaining)) break;
+        if (res.daily) {
+          toast.error('انتهى الحد اليومي المجاني لـ Gemini. تُرجم ما أمكن، وأكمل الباقي غداً أو فعّل الفوترة في Google AI Studio.');
+          break;
+        }
+        if (res.retryAfter) {
+          // الحد المجاني (عدد الطلبات في الدقيقة): ننتظر ثم نكمل تلقائياً
+          if (++stalls > 6) break;
+          for (let sec = res.retryAfter; sec > 0; sec--) {
+            setBulkNote(`حد Gemini المجاني: متابعة بعد ${sec} ثانية...`);
+            await new Promise((r) => setTimeout(r, 1000));
+          }
+          continue;
+        }
+        stalls = 0;
+        if (!res.done.projects && !res.done.categories && !res.done.settings) break;
       }
       const fresh = await api.getSettings(true);
       loadSettings(fresh);
       replace(fresh);
-      toast.success(remaining && remaining.projects === 0 && remaining.categories === 0 && !remaining.settings ? 'تمت ترجمة كل المحتوى' : 'تمت ترجمة جزء من المحتوى، أعد المحاولة لإكمال الباقي');
+      if (remaining && !leftOf(remaining)) toast.success('تمت ترجمة كل المحتوى');
+      else toast.info('تمت ترجمة جزء من المحتوى، اضغط الزر مرة أخرى لإكمال الباقي');
     } catch (error) {
       toast.error(error);
     } finally {
       setBulk(false);
+      setBulkNote('');
     }
   };
 
@@ -382,7 +402,7 @@ const SettingsPanel: React.FC = () => {
               ) : <div className="mt-1 text-gray-500">يستخدم Gemini لترجمة كل ما ينقصه ترجمة، ويمكنك تعديل أي ترجمة لاحقاً.</div>}
             </div>
             <button type="button" onClick={translateEverything} disabled={bulk} className="btn-primary">
-              {bulk ? <Loader2 size={16} className="animate-spin" /> : <Sparkles size={16} />} {bulk ? 'جاري الترجمة...' : 'ترجمة كل المحتوى'}
+              {bulk ? <Loader2 size={16} className="animate-spin" /> : <Sparkles size={16} />} {bulk ? bulkNote || 'جاري الترجمة...' : 'ترجمة كل المحتوى'}
             </button>
           </div>
 

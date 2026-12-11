@@ -240,6 +240,7 @@ const tr: Dict = {
     second: "sn",
   },
   server: {
+    "المساعد مشغول حالياً بسبب كثرة الطلبات، حاول بعد دقيقة": "Asistan şu anda yoğun, lütfen bir dakika sonra tekrar deneyin",
     "أرسلت طلبات كثيرة، حاول بعد ساعة": "Çok fazla istek gönderdiniz, bir saat sonra tekrar deneyin",
     "الاسم مطلوب": "Ad gerekli",
     "الاسم يجب أن يكون بين 2 و80 حرفاً": "Ad 2 ile 80 karakter arasında olmalıdır",

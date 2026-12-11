@@ -240,6 +240,7 @@ const de: Dict = {
     second: "Sek.",
   },
   server: {
+    "المساعد مشغول حالياً بسبب كثرة الطلبات، حاول بعد دقيقة": "Der Assistent ist gerade ausgelastet, bitte in einer Minute erneut versuchen",
     "أرسلت طلبات كثيرة، حاول بعد ساعة": "Zu viele Anfragen, bitte in einer Stunde erneut versuchen",
     "الاسم مطلوب": "Name ist erforderlich",
     "الاسم يجب أن يكون بين 2 و80 حرفاً": "Der Name muss 2 bis 80 Zeichen lang sein",

@@ -1,6 +1,7 @@
 const Project = require('../models/Project');
 const Category = require('../models/Category');
 const { translateTexts } = require('../services/translator');
+const { RateLimitError } = require('../services/gemini');
 const settingsService = require('../services/settings');
 const {
   LANGS, PROJECT_FIELDS, CATEGORY_FIELDS, SETTINGS_FIELDS, flatten, missingFor, mergeMissing,
@@ -9,7 +10,7 @@ const {
 // POST /api/admin/translate  { texts: { key: 'نص عربي' }, langs?: ['en','de','tr'] }
 // زر «ترجمة تلقائية» داخل محرر المنتج/الفئة/الإعدادات — لا يحفظ شيئاً، المدير يراجع ثم يحفظ.
 exports.translate = async (req, res) => {
-  const result = await translateTexts(req.body.texts, req.body.langs || LANGS);
+  const result = await translateTexts(req.body.texts, req.body.langs || LANGS, { waitOnLimit: true });
   res.json(result);
 };
 
@@ -61,44 +62,82 @@ exports.status = async (req, res) => {
   res.json(await countMissing());
 };
 
-// POST /api/admin/translate/missing — يترجم دفعة صغيرة من المحتوى الناقص ويحفظها.
-// الواجهة تكرر الطلب حتى يصبح المتبقي صفراً (حتى لا يطول طلب واحد).
+// POST /api/admin/translate/missing — يترجم دفعة من المحتوى الناقص ويحفظها.
+// نجمع عدة عناصر (نصوص الموقع + الفئات + منتجات) في طلب Gemini واحد لتوفير الحصة المجانية،
+// والواجهة تكرر الطلب حتى يصبح المتبقي صفراً. عند تجاوز الحد نعيد retryAfter لتنتظر الواجهة.
+const BUDGET = 6000; // أحرف عربية في الطلب الواحد
+
 exports.translateMissing = async (req, res) => {
-  const BATCH = 4;
-  // نتوقف بعد ~30 ثانية ونكمل في الطلب التالي (حتى لا يقطع nginx الطلب)
-  const started = Date.now();
-  const timeLeft = () => Date.now() - started < 30000;
   const done = { settings: false, categories: 0, projects: 0 };
+  const started = Date.now();
 
-  // 1) نصوص الموقع
   const settings = await settingsService.getSettings();
-  const settingsI18n = await fillMissing(settingsService.textsOf(settings), settings.i18n, SETTINGS_FIELDS);
-  if (settingsI18n) {
-    await settingsService.saveSettings({ ...settings, i18n: settingsI18n });
-    done.settings = true;
-  }
-
-  // 2) الفئات (أسماء قصيرة: طلب لكل فئة يكفي)
   const categories = await Category.find().select('name i18n').lean();
-  for (const c of categories) {
-    if (!timeLeft()) break;
-    const i18n = await fillMissing({ name: c.name }, c.i18n, CATEGORY_FIELDS);
-    if (i18n) {
-      await Category.updateOne({ _id: c._id }, { $set: { i18n } });
-      done.categories += 1;
+  const projects = await Project.find().select('title description material details i18n').sort({ order: 1, createdAt: -1 }).lean();
+
+  // كل عنصر ناقص = مهمة؛ المفاتيح في الطلب المشترك تحمل بادئة العنصر
+  const allJobs = [
+    { kind: 'settings', id: 's', source: settingsService.textsOf(settings), i18n: settings.i18n, tpl: SETTINGS_FIELDS },
+    ...categories.map((c) => ({ kind: 'category', id: `c${c._id}`, doc: c, source: { name: c.name }, i18n: c.i18n, tpl: CATEGORY_FIELDS })),
+    ...projects.map((p) => ({ kind: 'project', id: `p${p._id}`, doc: p, source: projectSource(p), i18n: p.i18n, tpl: PROJECT_FIELDS })),
+  ].map((job) => ({ ...job, plan: missingPlan(job.source, job.i18n, job.tpl) })).filter((job) => Object.keys(job.plan.byLang).length);
+
+  let retryAfter = null;
+  let daily = false;
+  let index = 0;
+  while (index < allJobs.length && Date.now() - started < 30000) {
+    // نملأ الدفعة حتى حد الحجم (عنصر واحد على الأقل)
+    const batch = [];
+    let size = 0;
+    while (index < allJobs.length) {
+      const job = allJobs[index];
+      const needed = [...new Set(Object.values(job.plan.byLang).flat())];
+      const chars = needed.reduce((n, p) => n + job.plan.flat[p].length, 0);
+      if (batch.length && size + chars > BUDGET) break;
+      batch.push({ job, needed });
+      size += chars;
+      index += 1;
+    }
+    const texts = {};
+    const langs = new Set();
+    for (const { job, needed } of batch) {
+      for (const p of needed) texts[`${job.id}|${p}`] = job.plan.flat[p];
+      Object.keys(job.plan.byLang).forEach((l) => langs.add(l));
+    }
+
+    let translated;
+    try {
+      translated = await translateTexts(texts, [...langs]);
+    } catch (error) {
+      if (error instanceof RateLimitError) {
+        retryAfter = error.retryAfter;
+        daily = error.daily;
+        break;
+      }
+      throw error;
+    }
+
+    for (const { job } of batch) {
+      const additions = {};
+      for (const [lang, paths] of Object.entries(job.plan.byLang)) {
+        additions[lang] = Object.fromEntries(paths
+          .map((p) => [p, translated[lang] && translated[lang][`${job.id}|${p}`]])
+          .filter(([, v]) => v));
+      }
+      if (!Object.values(additions).some((a) => Object.keys(a).length)) continue;
+      const i18n = mergeMissing(job.i18n, additions, job.tpl);
+      if (job.kind === 'settings') {
+        await settingsService.saveSettings({ ...settings, i18n });
+        done.settings = true;
+      } else if (job.kind === 'category') {
+        await Category.updateOne({ _id: job.doc._id }, { $set: { i18n } });
+        done.categories += 1;
+      } else {
+        await Project.updateOne({ _id: job.doc._id }, { $set: { i18n } });
+        done.projects += 1;
+      }
     }
   }
 
-  // 3) المنتجات على دفعات
-  const projects = (await Project.find().select('title description material details i18n').sort({ order: 1, createdAt: -1 }).lean()).filter(needsProject);
-  for (const p of projects.slice(0, BATCH)) {
-    if (!timeLeft()) break;
-    const i18n = await fillMissing(projectSource(p), p.i18n, PROJECT_FIELDS);
-    if (i18n) {
-      await Project.updateOne({ _id: p._id }, { $set: { i18n } });
-      done.projects += 1;
-    }
-  }
-
-  res.json({ done, remaining: await countMissing() });
+  res.json({ done, remaining: await countMissing(), ...(retryAfter ? { retryAfter, daily } : {}) });
 };

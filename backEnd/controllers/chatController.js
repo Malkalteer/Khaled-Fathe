@@ -41,6 +41,9 @@ exports.chat = async (req, res) => {
     const text = (response && response.text) || 'عذراً، لم أستطع فهم ذلك. هل يمكنك تزويدي بتفاصيل أكثر عن التصميم؟';
     res.json({ text });
   } catch (error) {
+    if (error instanceof gemini.RateLimitError) {
+      throw new HttpError(429, 'المساعد مشغول حالياً بسبب كثرة الطلبات، حاول بعد دقيقة');
+    }
     console.error('Gemini error:', error && error.message);
     throw new HttpError(502, 'تعذر الحصول على رد من المساعد، حاول بعد قليل');
   }
