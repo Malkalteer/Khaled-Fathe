@@ -4,20 +4,27 @@ const Category = require('../models/Category');
 const gemini = require('../services/gemini');
 const { _clearCache } = require('../services/settings');
 
+const FENCE = '`'.repeat(3);
 const PREFIX = { en: 'EN:', de: 'DE:', tr: 'TR:' };
 
 /** Gemini وهمي: يعيد كل نص مسبوقاً برمز اللغة، ويسجل الطلبات */
-const fakeTranslator = () => {
+const NAMES = { English: 'en', German: 'de', Turkish: 'tr' };
+const parsePrompt = (req) => {
+  const prompt = req.contents[0].parts[0].text;
+  const lang = NAMES[/into (English|German|Turkish)/.exec(prompt)[1]];
+  return { lang, input: JSON.parse(prompt.slice(prompt.lastIndexOf('\n\n') + 2)) };
+};
+const echo = (lang, input) => Object.fromEntries(Object.entries(input).map(([k, v]) => [k, `${PREFIX[lang]} ${v}`]));
+
+/** Gemini وهمي: يعيد كل نص مسبوقاً برمز اللغة، ويسجل الطلبات */
+const fakeTranslator = (shape = (lang, out) => JSON.stringify(out)) => {
   const calls = [];
   gemini._setClient({
     models: {
       generateContent: async (req) => {
         calls.push(req);
-        const prompt = req.contents[0].parts[0].text;
-        const input = JSON.parse(prompt.slice(prompt.lastIndexOf('\n\n') + 2));
-        const langs = ['en', 'de', 'tr'].filter((l) => prompt.includes(`"${l}"`));
-        const out = Object.fromEntries(langs.map((l) => [l, Object.fromEntries(Object.entries(input).map(([k, v]) => [k, `${PREFIX[l]} ${v}`]))]));
-        return { text: JSON.stringify(out) };
+        const { lang, input } = parsePrompt(req);
+        return { text: shape(lang, echo(lang, input)) };
       },
     },
   });
@@ -75,7 +82,43 @@ describe('multilingual content', () => {
     const res = await admin.post('/api/admin/translate').send({ texts: { title: 'طاولة', description: 'خشب زان' }, langs: ['en', 'tr'] });
     expect(res.status).toBe(200);
     expect(res.body).toEqual({ en: { title: 'EN: طاولة', description: 'EN: خشب زان' }, tr: { title: 'TR: طاولة', description: 'TR: خشب زان' } });
+    expect(calls).toHaveLength(2);
     expect(calls[0].config.responseMimeType).toBe('application/json');
+    expect(calls[0].config.thinkingConfig).toEqual({ thinkingLevel: 'LOW' });
+  });
+
+  test('translation tolerates fenced/wrapped replies, falls back without thinking, and reports real errors', async () => {
+    const admin = await login(await createUser({ isAdmin: true }));
+    // رد داخل ```json مع نص إضافي، ومرة ملفوف داخل مفتاح اللغة
+    fakeTranslator((lang, out) => (lang === 'en' ? 'Here you go:\n' + FENCE + 'json\n' + JSON.stringify(out) + '\n' + FENCE : JSON.stringify({ [lang]: out })));
+    const ok = await admin.post('/api/admin/translate').send({ texts: { t: 'باب' } });
+    expect(ok.body).toEqual({ en: { t: 'EN: باب' }, de: { t: 'DE: باب' }, tr: { t: 'TR: باب' } });
+
+    // نموذج لا يدعم thinkingLevel
+    const calls = [];
+    gemini._setClient({ models: { generateContent: async (req) => {
+      calls.push(req);
+      if (req.config.thinkingConfig) throw new Error('Thinking level is not supported for this model.');
+      const { lang, input } = parsePrompt(req);
+      return { text: JSON.stringify(echo(lang, input)) };
+    } } });
+    const fallback = await admin.post('/api/admin/translate').send({ texts: { t: 'باب' }, langs: ['de'] });
+    expect(fallback.body).toEqual({ de: { t: 'DE: باب' } });
+
+    // فشل كامل: الرسالة تذكر السبب
+    gemini._setClient({ models: { generateContent: async () => { throw new Error('API key not valid'); } } });
+    const bad = await admin.post('/api/admin/translate').send({ texts: { t: 'باب' } });
+    expect(bad.status).toBe(502);
+    expect(bad.body.message).toMatch(/API key not valid/);
+
+    // رد مقطوع للغة واحدة فقط: الباقي يُترجم
+    gemini._setClient({ models: { generateContent: async (req) => {
+      const { lang, input } = parsePrompt(req);
+      return lang === 'tr' ? { text: '{"t": "TR: yar', candidates: [{ finishReason: 'MAX_TOKENS' }] } : { text: JSON.stringify(echo(lang, input)) };
+    } } });
+    const partial = await admin.post('/api/admin/translate').send({ texts: { t: 'باب' } });
+    expect(partial.status).toBe(200);
+    expect(Object.keys(partial.body).sort()).toEqual(['de', 'en']);
   });
 
   test('translate-missing fills only what is missing and never overwrites manual translations', async () => {

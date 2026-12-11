@@ -65,6 +65,9 @@ exports.status = async (req, res) => {
 // الواجهة تكرر الطلب حتى يصبح المتبقي صفراً (حتى لا يطول طلب واحد).
 exports.translateMissing = async (req, res) => {
   const BATCH = 4;
+  // نتوقف بعد ~30 ثانية ونكمل في الطلب التالي (حتى لا يقطع nginx الطلب)
+  const started = Date.now();
+  const timeLeft = () => Date.now() - started < 30000;
   const done = { settings: false, categories: 0, projects: 0 };
 
   // 1) نصوص الموقع
@@ -78,6 +81,7 @@ exports.translateMissing = async (req, res) => {
   // 2) الفئات (أسماء قصيرة: طلب لكل فئة يكفي)
   const categories = await Category.find().select('name i18n').lean();
   for (const c of categories) {
+    if (!timeLeft()) break;
     const i18n = await fillMissing({ name: c.name }, c.i18n, CATEGORY_FIELDS);
     if (i18n) {
       await Category.updateOne({ _id: c._id }, { $set: { i18n } });
@@ -88,6 +92,7 @@ exports.translateMissing = async (req, res) => {
   // 3) المنتجات على دفعات
   const projects = (await Project.find().select('title description material details i18n').sort({ order: 1, createdAt: -1 }).lean()).filter(needsProject);
   for (const p of projects.slice(0, BATCH)) {
+    if (!timeLeft()) break;
     const i18n = await fillMissing(projectSource(p), p.i18n, PROJECT_FIELDS);
     if (i18n) {
       await Project.updateOne({ _id: p._id }, { $set: { i18n } });
