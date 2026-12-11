@@ -184,7 +184,8 @@ const SettingsPanel: React.FC = () => {
         const res = await api.admin.translateMissing();
         remaining = res.remaining;
         setStatus(res.remaining);
-        if (!res.remaining.projects || (!res.done.projects && !res.done.categories && !res.done.settings)) break;
+        const left = res.remaining.projects + res.remaining.categories + (res.remaining.settings ? 1 : 0);
+        if (!left || (!res.done.projects && !res.done.categories && !res.done.settings)) break;
       }
       const fresh = await api.getSettings(true);
       loadSettings(fresh);
