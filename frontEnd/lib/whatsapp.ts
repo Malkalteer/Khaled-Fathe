@@ -2,6 +2,7 @@ import { SITE_URL, WHATSAPP_NUMBER } from './config';
 import { DEFAULT_SETTINGS } from './siteSettings';
 import { formatPrice } from './format';
 import { priceInfo } from './price';
+import { getLang, langInfo } from './i18n';
 
 // رقم واتساب والتحية يأتيان من «إعدادات الموقع» في لوحة التحكم
 const runtime = {
@@ -37,6 +38,8 @@ export const plainText = (value: string) =>
 interface OrderLine {
   _id: string;
   title: string;
+  titleAr?: string;
+  categoryAr?: string;
   code?: string;
   category?: string;
   quantity: number;
@@ -50,17 +53,20 @@ export const buildOrderMessage = (items: OrderLine[], total: number) => {
   const hasUnpriced = items.some((i) => !(Number(i.price) > 0));
   const lines: string[] = [plainText(getGreeting()), 'أرغب في شراء المنتجات التالية:', ''];
   items.forEach((item, index) => {
-    lines.push(`*${index + 1}) ${plainText(item.title)}*`);
+    // الرسالة تصل للمدير بالعربية دائماً
+    lines.push(`*${index + 1}) ${plainText(item.titleAr || item.title)}*`);
     if (item.code) lines.push(`- كود المنتج: ${plainText(item.code)}`);
-    if (item.category) lines.push(`- القسم: ${plainText(item.category)}`);
+    if (item.categoryAr || item.category) lines.push(`- القسم: ${plainText(item.categoryAr || item.category || '')}`);
     lines.push(`- الكمية: ${item.quantity}`);
     const p = priceInfo(item);
-    lines.push(p.onSale ? `- السعر: ${formatPrice(p.final)} بدلا من ${formatPrice(p.price)} (خصم ${p.percent}%)` : `- السعر: ${formatPrice(item.price)}`);
+    const money = (v?: number) => (Number(v) > 0 ? `${Number(v)} $` : 'عند الطلب');
+    lines.push(p.onSale ? `- السعر: ${money(p.final)} بدلا من ${money(p.price)} (خصم ${p.percent}%)` : `- السعر: ${money(item.price)}`);
     lines.push('- رابط المنتج:');
     lines.push(productUrl(item._id));
     lines.push('');
   });
-  if (total > 0) lines.push(`*الإجمالي: ${formatPrice(total)}*${hasUnpriced ? ' + منتجات سعرها عند الطلب' : ''}`, '');
+  if (total > 0) lines.push(`*الإجمالي: ${Number(total.toFixed(2))} $*${hasUnpriced ? ' + منتجات سعرها عند الطلب' : ''}`, '');
+  if (getLang() !== 'ar') lines.push(`لغة الزبون: ${langInfo(getLang()).name}`, '');
   lines.push('أرجو تأكيد الطلب وطريقة الدفع والتوصيل.', 'شكرا لك');
   return lines.join('\n');
 };

@@ -9,6 +9,16 @@ export interface HeroSlide {
   button2: string;
 }
 
+export type TransLang = 'en' | 'de' | 'tr';
+/** ترجمات النصوص التي يكتبها المدير (ما لم يُترجم يظهر بالعربية) */
+export interface SettingsTranslation {
+  contact?: { address?: string; workingHours?: string };
+  hero?: { slides?: Partial<Omit<HeroSlide, 'image'>>[] };
+  store?: Partial<SiteSettings['store']>;
+  footer?: Partial<SiteSettings['footer']>;
+  seo?: Partial<SiteSettings['seo']>;
+}
+
 export interface SiteSettings {
   contact: { whatsapp: string; phone: string; email: string; address: string; mapUrl: string; workingHours: string };
   social: { instagram: string; facebook: string; tiktok: string; youtube: string; x: string };
@@ -17,6 +27,7 @@ export interface SiteSettings {
   store: { title: string; bestSellersTitle: string; separatorText: string };
   footer: { about: string; copyright: string };
   seo: { title: string; description: string };
+  i18n?: Partial<Record<TransLang, SettingsTranslation>>;
 }
 
 export const DEFAULT_SETTINGS: SiteSettings = {

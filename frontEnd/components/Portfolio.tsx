@@ -4,6 +4,7 @@ import { Flame, Store } from 'lucide-react';
 import { api, Category, Project, categoryIdOf, categoryIdsOf } from '../services/api';
 import ProductCard from './ProductCard';
 import { useSettings } from '../context/SettingsContext';
+import { useI18n } from '../lib/i18n';
 
 const BEST_SELLERS_LIMIT = 6;
 
@@ -12,7 +13,10 @@ const Portfolio: React.FC = () => {
   const [categories, setCategories] = useState<Category[]>([]);
   const [projects, setProjects] = useState<Project[]>([]);
   const [loading, setLoading] = useState(true);
-  const { store } = useSettings();
+  const settings = useSettings();
+  const { store } = settings;
+  const { t, tl, lang } = useI18n();
+  const st: Partial<typeof store> = (lang !== 'ar' && settings.i18n?.[lang]?.store) || {};
 
   useEffect(() => {
     let cancelled = false;
@@ -47,7 +51,7 @@ const Portfolio: React.FC = () => {
     return map;
   }, [projects]);
 
-  const categoryName = (p: Project) => categories.find((c) => c._id === categoryIdOf(p))?.name;
+  const categoryName = (p: Project) => tl(categories.find((c) => c._id === categoryIdOf(p)), 'name');
 
   return (
     <section id="portfolio" className="scroll-mt-28 py-20 bg-gray-50 dark:bg-dark-bg transition-colors duration-300">
@@ -55,7 +59,7 @@ const Portfolio: React.FC = () => {
         <div className="text-center mb-12">
           <h2 className="text-3xl md:text-4xl font-bold text-gray-900 dark:text-white mb-4 flex items-center justify-center gap-3">
             <Store className="text-primary-600" />
-            {store.title}
+            {st.title || store.title}
           </h2>
           <div className="w-24 h-1 bg-primary-600 mx-auto rounded-full"></div>
         </div>
@@ -70,7 +74,7 @@ const Portfolio: React.FC = () => {
             {bestSellers.length > 0 && (
               <div id="best-sellers">
                 <h3 className="mb-6 flex items-center gap-2 text-2xl font-bold text-gray-900 dark:text-white">
-                  <Flame className="text-amber-500" /> {store.bestSellersTitle}
+                  <Flame className="text-amber-500" /> {st.bestSellersTitle || store.bestSellersTitle}
                 </h3>
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-8">
                   {bestSellers.map((project, index) => (
@@ -83,13 +87,13 @@ const Portfolio: React.FC = () => {
             {/* ===== الفاصل ===== */}
             <div className="my-14 flex items-center gap-4" role="separator">
               <span className="h-px flex-1 bg-gradient-to-l from-transparent to-gray-300 dark:to-gray-700" />
-              <p className="max-w-2xl text-center text-gray-600 dark:text-gray-400">{store.separatorText}</p>
+              <p className="max-w-2xl text-center text-gray-600 dark:text-gray-400">{st.separatorText || store.separatorText}</p>
               <span className="h-px flex-1 bg-gradient-to-r from-transparent to-gray-300 dark:to-gray-700" />
             </div>
 
             {/* ===== الفئات: صور بنسبة 1080×1350 (4:5) ===== */}
             {categories.length === 0 ? (
-              <div className="text-center text-gray-400 py-10 text-lg">لا توجد فئات حالياً</div>
+              <div className="text-center text-gray-400 py-10 text-lg">{t('store.noCategories')}</div>
             ) : (
               <div id="categories" className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 md:gap-6">
                 {categories.map((cat, index) => (
@@ -101,15 +105,15 @@ const Portfolio: React.FC = () => {
                   >
                     <img
                       src={cat.image}
-                      alt={cat.name}
+                      alt={tl(cat, 'name')}
                       loading="lazy"
                       decoding="async"
                       className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 group-hover:scale-110"
                     />
                     <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/10 to-transparent" />
                     <div className="absolute inset-x-0 bottom-0 p-4 md:p-5">
-                      <h3 className="text-lg md:text-2xl font-bold text-white">{cat.name}</h3>
-                      <span className="text-xs md:text-sm text-white/80">{countByCategory[cat._id] || 0} منتج</span>
+                      <h3 className="text-lg md:text-2xl font-bold text-white">{tl(cat, 'name')}</h3>
+                      <span className="text-xs md:text-sm text-white/80">{t('store.productsCount', { n: countByCategory[cat._id] || 0 })}</span>
                     </div>
                   </Link>
                 ))}

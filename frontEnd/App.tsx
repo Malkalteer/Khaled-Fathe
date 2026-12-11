@@ -17,6 +17,8 @@ import { CartProvider } from './context/CartContext';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { SettingsProvider, useSettings } from './context/SettingsContext';
 import { Helmet } from 'react-helmet-async';
+import { I18nProvider, basenameFor, langFromPath, siteUrl, t } from './lib/i18n';
+import LangAlternates from './components/LangAlternates';
 
 // الصفحات الثانوية تُحمَّل عند الحاجة فقط لتسريع الصفحة الرئيسية
 const CategoryPage = lazy(() => import('./components/CategoryPage'));
@@ -55,7 +57,9 @@ const ScrollToHash: React.FC = () => {
 };
 
 const HomePage: React.FC<ThemeProps> = ({ theme, toggleTheme }) => {
-  const { seo } = useSettings();
+  const settings = useSettings();
+  const trSeo = (settings as { i18n?: Record<string, { seo?: Partial<typeof settings.seo> }> }).i18n?.[langFromPath()]?.seo || {};
+  const seo = { title: trSeo.title || settings.seo.title, description: trSeo.description || settings.seo.description };
   return (
   <div className="min-h-screen bg-gray-50 dark:bg-dark-bg transition-colors duration-300">
     <Helmet>
@@ -63,7 +67,9 @@ const HomePage: React.FC<ThemeProps> = ({ theme, toggleTheme }) => {
       <meta name="description" content={seo.description} />
       <meta property="og:title" content={seo.title} />
       <meta property="og:description" content={seo.description} />
+      <link rel="canonical" href={siteUrl('/')} />
     </Helmet>
+    <LangAlternates path="/" />
     <Header theme={theme} toggleTheme={toggleTheme} />
     <main>
       <Hero />
@@ -79,13 +85,18 @@ const HomePage: React.FC<ThemeProps> = ({ theme, toggleTheme }) => {
 /** حماية واجهة فقط — الحماية الحقيقية في الخادم (requireAdmin) */
 const AdminRoute: React.FC<ThemeProps> = (props) => {
   const { user, isAdmin, checking } = useAuth();
+  // لوحة التحكم بالعربية دائماً وعلى الرابط بدون بادئة لغة
+  if (langFromPath() !== 'ar') {
+    window.location.replace(window.location.pathname.replace(/^\/(en|de|tr)/, '') + window.location.search);
+    return <PageLoader />;
+  }
   if (checking && !user) return <PageLoader />;
   if (!user) return <Navigate to="/login" replace state={{ from: '/admin' }} />;
   if (!isAdmin) {
     return (
-      <div className="min-h-screen flex flex-col items-center justify-center gap-3 bg-gray-50 dark:bg-dark-bg text-center" dir="rtl">
-        <p className="text-xl font-bold text-red-500">غير مصرح لك بالدخول إلى لوحة التحكم</p>
-        <a href="/" className="btn-secondary">العودة للرئيسية</a>
+      <div className="min-h-screen flex flex-col items-center justify-center gap-3 bg-gray-50 dark:bg-dark-bg text-center">
+        <p className="text-xl font-bold text-red-500">{t('admin.forbidden')}</p>
+        <a href="/" className="btn-secondary">{t('common.backHome')}</a>
       </div>
     );
   }
@@ -99,6 +110,7 @@ const QuoteRedirect: React.FC = () => {
 };
 
 function App() {
+  const lang = langFromPath();
   const [theme, setTheme] = useState<Theme>(() => {
     try {
       return (localStorage.getItem('theme') as Theme) || Theme.DARK;
@@ -120,13 +132,14 @@ function App() {
   const themeProps = { theme, toggleTheme };
 
   return (
+    <I18nProvider lang={lang}>
     <HelmetProvider>
       <ToastProvider>
         <ConfirmProvider>
           <SettingsProvider>
           <AuthProvider>
             <CartProvider>
-              <BrowserRouter>
+              <BrowserRouter basename={basenameFor(lang) || undefined}>
                 <ScrollToHash />
                 <Suspense fallback={<PageLoader />}>
                   <Routes>
@@ -153,6 +166,7 @@ function App() {
         </ConfirmProvider>
       </ToastProvider>
     </HelmetProvider>
+    </I18nProvider>
   );
 }
 

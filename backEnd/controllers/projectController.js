@@ -4,6 +4,7 @@ const ProductInteraction = require('../models/ProductInteraction');
 const HttpError = require('../utils/httpError');
 const { withStats, getUserId } = require('../services/productStats');
 const { pricingOf, publicPricing } = require('../services/pricing');
+const { sanitizeI18n, PROJECT_FIELDS } = require('../services/i18n');
 
 const SORT = { order: 1, createdAt: -1 };
 
@@ -31,6 +32,8 @@ const pickProjectFields = (body) => ({
     : { salePrice: null, saleStart: null, saleEnd: null }),
   ...(typeof body.hidden === 'boolean' ? { hidden: body.hidden } : {}),
   ...(typeof body.bestSeller === 'boolean' ? { bestSeller: body.bestSeller } : {}),
+  // الترجمات تُحدَّث فقط إذا أُرسلت
+  ...(body.i18n !== undefined ? { i18n: sanitizeI18n(body.i18n, PROJECT_FIELDS) } : {}),
 });
 
 const ensureCategories = async (ids) => {

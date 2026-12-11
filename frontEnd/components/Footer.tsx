@@ -2,6 +2,7 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { Clock, Facebook, Instagram, Mail, MapPin, Phone, Twitter, Youtube } from 'lucide-react';
 import { useSettings } from '../context/SettingsContext';
+import { useI18n } from '../lib/i18n';
 
 const WhatsAppIcon = () => (
   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 50 500 640" className="h-6 w-6 fill-current" aria-hidden="true">
@@ -16,7 +17,13 @@ const TikTokIcon = () => (
 );
 
 const Footer: React.FC = () => {
-  const { contact, social, footer } = useSettings();
+  const settings = useSettings();
+  const { contact, social } = settings;
+  const { t, lang } = useI18n();
+  const tr = (settings as { i18n?: Record<string, { footer?: Partial<typeof settings.footer>; contact?: Partial<typeof contact> }> }).i18n?.[lang] || {};
+  const footer = { ...settings.footer, ...Object.fromEntries(Object.entries(tr.footer || {}).filter(([, v]) => v)) };
+  const address = tr.contact?.address || contact.address;
+  const hours = tr.contact?.workingHours || contact.workingHours;
   const scrollToSection = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' });
 
   const socials = [
@@ -45,18 +52,18 @@ const Footer: React.FC = () => {
           </div>
 
           <div>
-            <h4 className="mb-4 text-lg font-semibold text-gray-200">روابط سريعة</h4>
+            <h4 className="mb-4 text-lg font-semibold text-gray-200">{t('footer.quickLinks')}</h4>
             <ul className="space-y-2 text-gray-400">
-              <li><button onClick={() => scrollToSection('home')} className="cursor-pointer border-none bg-transparent transition-colors hover:text-primary-500">الرئيسية</button></li>
-              <li><button onClick={() => scrollToSection('portfolio')} className="cursor-pointer border-none bg-transparent transition-colors hover:text-primary-500">المتجر</button></li>
-              <li><button onClick={() => scrollToSection('chat')} className="cursor-pointer border-none bg-transparent transition-colors hover:text-primary-500">المساعد الذكي</button></li>
-              <li><Link to="/contact" className="transition-colors hover:text-primary-500">تواصل معنا</Link></li>
-              <li><Link to="/privacy" className="transition-colors hover:text-primary-500">سياسة الخصوصية</Link></li>
+              <li><button onClick={() => scrollToSection('home')} className="cursor-pointer border-none bg-transparent transition-colors hover:text-primary-500">{t('nav.home')}</button></li>
+              <li><button onClick={() => scrollToSection('portfolio')} className="cursor-pointer border-none bg-transparent transition-colors hover:text-primary-500">{t('nav.store')}</button></li>
+              <li><button onClick={() => scrollToSection('chat')} className="cursor-pointer border-none bg-transparent transition-colors hover:text-primary-500">{t('footer.assistant')}</button></li>
+              <li><Link to="/contact" className="transition-colors hover:text-primary-500">{t('nav.contact')}</Link></li>
+              <li><Link to="/privacy" className="transition-colors hover:text-primary-500">{t('footer.privacy')}</Link></li>
             </ul>
           </div>
 
           <div>
-            <h4 className="mb-4 text-lg font-semibold text-gray-200">تواصل معنا</h4>
+            <h4 className="mb-4 text-lg font-semibold text-gray-200">{t('nav.contact')}</h4>
             <ul className="space-y-4 text-gray-400">
               {contact.phone && (
                 <li className="flex items-center gap-3">
@@ -70,18 +77,18 @@ const Footer: React.FC = () => {
                   <a href={`mailto:${contact.email}`} className="transition-colors hover:text-primary-500" dir="ltr">{contact.email}</a>
                 </li>
               )}
-              {contact.address && (
+              {address && (
                 <li className="flex items-center gap-3">
                   <MapPin size={18} className="text-primary-500" />
                   {contact.mapUrl
-                    ? <a href={contact.mapUrl} target="_blank" rel="noopener noreferrer" className="transition-colors hover:text-primary-500">العنوان: {contact.address}</a>
-                    : <span>العنوان: {contact.address}</span>}
+                    ? <a href={contact.mapUrl} target="_blank" rel="noopener noreferrer" className="transition-colors hover:text-primary-500">{t('footer.address')}: {address}</a>
+                    : <span>{t('footer.address')}: {address}</span>}
                 </li>
               )}
-              {contact.workingHours && (
+              {hours && (
                 <li className="flex items-center gap-3">
                   <Clock size={18} className="text-primary-500" />
-                  <span>{contact.workingHours}</span>
+                  <span>{hours}</span>
                 </li>
               )}
             </ul>
@@ -90,7 +97,7 @@ const Footer: React.FC = () => {
 
         <div className="mt-10 border-t border-gray-800 pt-6 text-center text-sm text-gray-500">
           {footer.copyright} &copy; {new Date().getFullYear()}
-          <p>تصميم وتطوير بواسطة <a href="https://wa.me/963954847418" target="_blank" rel="noopener noreferrer" style={{ color: '#007bff' }}>ALTEER</a></p>
+          <p>{t('footer.madeBy')} <a href="https://wa.me/963954847418" target="_blank" rel="noopener noreferrer" style={{ color: '#007bff' }}>ALTEER</a></p>
         </div>
       </div>
     </footer>

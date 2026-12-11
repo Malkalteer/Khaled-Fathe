@@ -4,6 +4,14 @@ import { api, Category, Project, ProjectInput, categoryIdsOf } from '../../servi
 import { Modal, useConfirm } from '../ui/Dialog';
 import { useToast } from '../ui/Toast';
 import { Switch } from './ui';
+import Translations, { TransField, TransValues, emptyTrans, transFromStored, transToStored } from './Translations';
+
+const TRANS_FIELDS: TransField[] = [
+  { key: 'title', label: 'العنوان', max: 150 },
+  { key: 'material', label: 'المادة المستخدمة', max: 200 },
+  { key: 'details', label: 'مواصفات إضافية', list: true },
+  { key: 'description', label: 'الوصف', max: 3000, multiline: true },
+];
 
 interface Props {
   open: boolean;
@@ -75,6 +83,8 @@ const fromProject = (p: Project | null): FormState =>
 const ProjectEditor: React.FC<Props> = ({ open, project, categories, onClose, onSaved }) => {
   const [form, setForm] = useState<FormState>(empty);
   const [initial, setInitial] = useState<FormState>(empty);
+  const [trans, setTrans] = useState<TransValues>(emptyTrans);
+  const [initialTrans, setInitialTrans] = useState<TransValues>(emptyTrans);
   const [uploading, setUploading] = useState(0);
   const [saving, setSaving] = useState(false);
   const [errors, setErrors] = useState<Partial<Record<keyof FormState, string>>>({});
@@ -89,6 +99,9 @@ const ProjectEditor: React.FC<Props> = ({ open, project, categories, onClose, on
     const state = fromProject(project);
     setForm(state);
     setInitial(state);
+    const tr = transFromStored(project?.i18n, TRANS_FIELDS);
+    setTrans(tr);
+    setInitialTrans(tr);
     setErrors({});
   }, [open, project]);
 
@@ -97,7 +110,7 @@ const ProjectEditor: React.FC<Props> = ({ open, project, categories, onClose, on
     setErrors((e) => ({ ...e, [key]: undefined }));
   };
 
-  const dirty = JSON.stringify(form) !== JSON.stringify(initial);
+  const dirty = JSON.stringify(form) !== JSON.stringify(initial) || JSON.stringify(trans) !== JSON.stringify(initialTrans);
 
   const requestClose = async () => {
     if (uploading) return toast.info('انتظر حتى ينتهي رفع الصور');
@@ -174,6 +187,7 @@ const ProjectEditor: React.FC<Props> = ({ open, project, categories, onClose, on
       description: form.description.trim(),
       hidden: form.hidden,
       bestSeller: form.bestSeller,
+      i18n: transToStored(trans, TRANS_FIELDS) as Project['i18n'],
     };
     setSaving(true);
     try {
@@ -426,6 +440,14 @@ const ProjectEditor: React.FC<Props> = ({ open, project, categories, onClose, on
             <div className="mt-1 text-left text-xs text-gray-400">{form.description.length}/3000</div>
           </div>
         </section>
+
+        <Translations
+          title="الترجمات (English / Deutsch / Türkçe)"
+          fields={TRANS_FIELDS}
+          source={{ title: form.title, material: form.material, details: form.details, description: form.description }}
+          value={trans}
+          onChange={setTrans}
+        />
         <button type="submit" className="hidden" />
       </form>
     </Modal>

@@ -1,10 +1,16 @@
 import { apiFetch } from './http';
 import type { SiteSettings } from '../lib/siteSettings';
+import { localized } from '../lib/i18n';
+
+export type TransLang = 'en' | 'de' | 'tr';
+export interface TranslationStatus { projects: number; categories: number; settings: boolean }
+export type Translations<F extends string> = Partial<Record<TransLang, Partial<Record<F, string>>>>;
 
 export interface Category {
   _id: string;
   name: string;
   image: string;
+  i18n?: Translations<'name'>;
   createdAt?: string;
 }
 
@@ -42,6 +48,8 @@ export interface Project extends ProductStats {
   details?: string[];
   hidden?: boolean;
   bestSeller?: boolean;
+  /** ترجمات المحتوى (الإنجليزية/الألمانية/التركية) */
+  i18n?: Partial<Record<TransLang, { title?: string; description?: string; material?: string; details?: string[] }>>;
   order?: number;
   createdAt?: string;
 }
@@ -89,6 +97,8 @@ export interface QuoteRequest {
   file?: { url?: string; name?: string; size?: number };
   status: QuoteStatus;
   adminNote?: string;
+  /** لغة الموقع التي راسلك منها الزبون */
+  lang?: 'ar' | 'en' | 'de' | 'tr';
   createdAt: string;
 }
 
@@ -124,8 +134,9 @@ export const inCategory = (project: Pick<Project, 'category' | 'categories'>, ca
   categoryIdsOf(project).includes(categoryId);
 
 export const categoryNameOf = (project: Pick<Project, 'category'>, categories: Category[] = []): string => {
-  if (project.category && typeof project.category === 'object' && project.category.name) return project.category.name;
-  return categories.find((c) => c._id === categoryIdOf(project))?.name || '';
+  if (project.category && typeof project.category === 'object' && project.category.name) return localized(project.category, 'name');
+  const c = categories.find((x) => x._id === categoryIdOf(project));
+  return c ? localized(c, 'name') : '';
 };
 
 const toPayload = (proj: ProjectInput) => ({
@@ -174,11 +185,12 @@ export const api = {
     apiFetch<{ message: string; review: Review }>('/api/reviews', { method: 'POST', body: { rating, text } }),
 
   // ---------- Settings ----------
-  getSettings: () => apiFetch<SiteSettings>('/api/settings', { noRefresh: true }),
+  /** fresh=true يتجاوز ذاكرة المتصفح المؤقتة (بعد الحفظ أو الترجمة من لوحة التحكم) */
+  getSettings: (fresh = false) => apiFetch<SiteSettings>('/api/settings', { noRefresh: true, ...(fresh ? { cache: 'no-cache' as RequestCache } : {}) }),
 
   // ---------- Chat ----------
-  chat: (messages: { role: 'user' | 'model'; text: string }[]) =>
-    apiFetch<{ text: string }>('/api/chat', { method: 'POST', body: { messages } }),
+  chat: (messages: { role: 'user' | 'model'; text: string }[], lang?: string) =>
+    apiFetch<{ text: string }>('/api/chat', { method: 'POST', body: { messages, ...(lang && lang !== 'ar' ? { lang } : {}) } }),
 
   // ---------- Quotes ----------
   sendQuote: (form: FormData) => apiFetch<{ message: string }>('/api/quotes', { method: 'POST', body: form }),
@@ -186,6 +198,12 @@ export const api = {
   // ---------- Admin ----------
   admin: {
     stats: () => apiFetch<AdminStats>('/api/admin/stats'),
+    /** ترجمة تلقائية عبر Gemini (لا تحفظ شيئاً) */
+    translate: (texts: Record<string, string>, langs: TransLang[] = ['en', 'de', 'tr']) =>
+      apiFetch<Partial<Record<TransLang, Record<string, string>>>>('/api/admin/translate', { method: 'POST', body: { texts, langs } }),
+    translationStatus: () => apiFetch<TranslationStatus>('/api/admin/translate/status'),
+    translateMissing: () =>
+      apiFetch<{ done: { settings: boolean; categories: number; projects: number }; remaining: TranslationStatus }>('/api/admin/translate/missing', { method: 'POST' }),
     projects: () => apiFetch<Project[]>('/api/projects/admin'),
     createProject: (proj: ProjectInput) => apiFetch<Project>('/api/projects', { method: 'POST', body: toPayload(proj) }),
     updateProject: (id: string, proj: ProjectInput) =>
@@ -199,7 +217,7 @@ export const api = {
 
     createCategory: (cat: Omit<Category, '_id'>) => apiFetch<Category>('/api/categories', { method: 'POST', body: cat }),
     updateCategory: (cat: Category) =>
-      apiFetch<Category>(`/api/categories/${cat._id}`, { method: 'PUT', body: { name: cat.name, image: cat.image } }),
+      apiFetch<Category>(`/api/categories/${cat._id}`, { method: 'PUT', body: { name: cat.name, image: cat.image, i18n: cat.i18n || {} } }),
     deleteCategory: (id: string) => apiFetch(`/api/categories/${id}`, { method: 'DELETE' }),
     reorderCategories: (ids: string[]) => apiFetch('/api/categories/reorder', { method: 'PUT', body: { ids } }),
 

@@ -127,6 +127,7 @@ exports.chatValidation = [
   body("messages").isArray({ min: 1, max: 30 }).withMessage("المحادثة غير صالحة"),
   body("messages.*.role").isIn(["user", "model"]),
   body("messages.*.text").isString().trim().isLength({ min: 1, max: 2000 }).withMessage("الرسالة طويلة جداً"),
+  body("lang").optional().isIn(["ar", "en", "de", "tr"]),
   handleValidation
 ];
 
@@ -136,11 +137,20 @@ exports.quoteValidation = [
   body("email").optional({ values: "falsy" }).isEmail().withMessage("البريد الإلكتروني غير صالح").normalizeEmail(),
   body("message").optional({ values: "falsy" }).isString().trim().isLength({ max: 2000 }),
   body("product").optional({ values: "falsy" }).isMongoId(),
+  body("lang").optional({ values: "falsy" }).isIn(["ar", "en", "de", "tr"]),
   handleValidation
 ];
 
 exports.quoteStatusValidation = [
   body("status").isIn(["new", "in_progress", "done", "rejected"]).withMessage("حالة غير صالحة"),
   body("adminNote").optional({ values: "null" }).isString().trim().isLength({ max: 1000 }),
+  handleValidation
+];
+
+exports.translateValidation = [
+  body("texts").custom((v) => v && typeof v === "object" && !Array.isArray(v) && Object.keys(v).length > 0 && Object.keys(v).length <= 200).withMessage("لا يوجد نص للترجمة"),
+  body("texts.*").isString().isLength({ max: 5000 }).withMessage("النص طويل جداً"),
+  body("langs").optional().isArray({ min: 1, max: 3 }),
+  body("langs.*").isIn(["en", "de", "tr"]),
   handleValidation
 ];

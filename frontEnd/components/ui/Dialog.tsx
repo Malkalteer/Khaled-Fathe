@@ -1,5 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { AlertTriangle, X } from 'lucide-react';
+import { t } from '../../lib/i18n';
 
 interface ModalProps {
   open: boolean;
@@ -42,7 +43,7 @@ export const Modal: React.FC<ModalProps> = ({ open, onClose, title, children, fo
         {title !== undefined && (
           <div className="flex items-center justify-between gap-4 border-b border-gray-100 dark:border-gray-800 px-5 py-4">
             <h3 className="text-lg font-bold">{title}</h3>
-            <button onClick={onClose} className="rounded-lg p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-700 dark:hover:bg-gray-800" aria-label="إغلاق">
+            <button onClick={onClose} className="rounded-lg p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-700 dark:hover:bg-gray-800" aria-label={t('common.close')}>
               <X size={20} />
             </button>
           </div>
@@ -89,9 +90,9 @@ export const ConfirmProvider: React.FC<{ children: React.ReactNode }> = ({ child
         size="sm"
         footer={
           <div className="flex justify-end gap-2">
-            <button onClick={() => close(false)} className="btn-secondary">إلغاء</button>
+            <button onClick={() => close(false)} className="btn-secondary">{t('common.cancel')}</button>
             <button onClick={() => close(true)} className={state?.danger ? 'btn-danger' : 'btn-primary'} autoFocus>
-              {state?.confirmText || 'تأكيد'}
+              {state?.confirmText || t('common.confirm')}
             </button>
           </div>
         }

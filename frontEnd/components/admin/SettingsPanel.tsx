@@ -1,11 +1,60 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ArrowDown, ArrowUp, Globe, ImageOff, Loader2, MessageCircle, Phone, Plus, RotateCcw, Save, Search, Share2, Store, Trash2, LayoutTemplate, PanelBottom } from 'lucide-react';
+import { ArrowDown, ArrowUp, Globe, Languages, Sparkles, ImageOff, Loader2, MessageCircle, Phone, Plus, RotateCcw, Save, Search, Share2, Store, Trash2, LayoutTemplate, PanelBottom } from 'lucide-react';
 import { api } from '../../services/api';
 import { DEFAULT_SETTINGS, HeroSlide, SiteSettings } from '../../lib/siteSettings';
 import { useSettingsActions } from '../../context/SettingsContext';
 import { useConfirm } from '../ui/Dialog';
 import { useToast } from '../ui/Toast';
 import { PageHeader, SingleImageUpload, Skeleton } from './ui';
+import Translations, { TransField, TransValues, TRANS_LANGS, emptyTrans, transFromStored, transToStored } from './Translations';
+import type { TranslationStatus } from '../../services/api';
+
+/** حقول الترجمة حسب عدد الشرائح الحالي */
+const transFields = (slides: number): TransField[] => [
+  { key: 'contact.address', label: 'العنوان', max: 200 },
+  { key: 'contact.workingHours', label: 'أوقات العمل', max: 200 },
+  ...Array.from({ length: slides }).flatMap((_, i): TransField[] => [
+    { key: `hero.slides.${i}.title`, label: `الشريحة ${i + 1}: العنوان`, max: 120 },
+    { key: `hero.slides.${i}.subtitle`, label: `الشريحة ${i + 1}: العنوان الفرعي`, max: 120 },
+    { key: `hero.slides.${i}.description`, label: `الشريحة ${i + 1}: الوصف`, max: 300, multiline: true },
+    { key: `hero.slides.${i}.badge`, label: `الشريحة ${i + 1}: الشارة`, max: 120 },
+    { key: `hero.slides.${i}.button1`, label: `الشريحة ${i + 1}: الزر الأول`, max: 120 },
+    { key: `hero.slides.${i}.button2`, label: `الشريحة ${i + 1}: الزر الثاني`, max: 120 },
+  ]),
+  { key: 'store.title', label: 'عنوان قسم المتجر', max: 120 },
+  { key: 'store.bestSellersTitle', label: 'عنوان «الأكثر مبيعاً»', max: 120 },
+  { key: 'store.separatorText', label: 'الجملة الفاصلة قبل الفئات', max: 300, multiline: true },
+  { key: 'footer.about', label: 'نبذة أسفل الصفحة', max: 500, multiline: true },
+  { key: 'footer.copyright', label: 'نص حقوق النشر', max: 200 },
+  { key: 'seo.title', label: 'عنوان الموقع (Google)', max: 120 },
+  { key: 'seo.description', label: 'وصف الموقع (Google)', max: 300, multiline: true },
+];
+
+const sourceOf = (f: SiteSettings): Record<string, string> => {
+  const out: Record<string, string> = {
+    'contact.address': f.contact.address, 'contact.workingHours': f.contact.workingHours,
+    'store.title': f.store.title, 'store.bestSellersTitle': f.store.bestSellersTitle, 'store.separatorText': f.store.separatorText,
+    'footer.about': f.footer.about, 'footer.copyright': f.footer.copyright, 'seo.title': f.seo.title, 'seo.description': f.seo.description,
+  };
+  f.hero.slides.forEach((s, i) => {
+    for (const k of ['title', 'subtitle', 'description', 'badge', 'button1', 'button2'] as const) out[`hero.slides.${i}.${k}`] = s[k];
+  });
+  return out;
+};
+
+/** عند تحريك/حذف شريحة تنتقل ترجماتها معها. map: الموضع القديم ← الجديد (أو -1 للحذف) */
+const remapSlides = (t: TransValues, map: (i: number) => number): TransValues => {
+  const out = emptyTrans();
+  for (const { code } of TRANS_LANGS) {
+    for (const [k, v] of Object.entries(t[code])) {
+      const m = /^hero\.slides\.(\d+)\.(.+)$/.exec(k);
+      if (!m) { out[code][k] = v; continue; }
+      const j = map(Number(m[1]));
+      if (j >= 0) out[code][`hero.slides.${j}.${m[2]}`] = v;
+    }
+  }
+  return out;
+};
 
 const clone = <T,>(v: T): T => JSON.parse(JSON.stringify(v));
 
@@ -48,6 +97,7 @@ const NAV = [
   { id: 's-store', label: 'المتجر' },
   { id: 's-footer', label: 'أسفل الصفحة' },
   { id: 's-seo', label: 'محركات البحث' },
+  { id: 's-i18n', label: 'اللغات والترجمة' },
 ];
 
 const SettingsPanel: React.FC = () => {
@@ -57,14 +107,32 @@ const SettingsPanel: React.FC = () => {
   const [saved, setSaved] = useState<SiteSettings | null>(null);
   const [form, setForm] = useState<SiteSettings | null>(null);
   const [saving, setSaving] = useState(false);
+  const [trans, setTrans] = useState<TransValues>(emptyTrans);
+  const [savedTrans, setSavedTrans] = useState<TransValues>(emptyTrans);
+  const [status, setStatus] = useState<TranslationStatus | null>(null);
+  const [bulk, setBulk] = useState(false);
+
+  const loadSettings = (s: SiteSettings) => {
+    setSaved(s);
+    setForm(clone(s));
+    const t = transFromStored(s.i18n, transFields(6));
+    setTrans(t);
+    setSavedTrans(t);
+  };
+  useEffect(() => {
+    api.admin.translationStatus().then(setStatus).catch(() => setStatus(null));
+  }, []);
 
   useEffect(() => {
-    api.getSettings()
-      .then((s) => { setSaved(s); setForm(clone(s)); })
+    api.getSettings(true)
+      .then(loadSettings)
       .catch((e) => toast.error(e));
   }, [toast]);
 
-  const dirty = useMemo(() => Boolean(form && saved && JSON.stringify(form) !== JSON.stringify(saved)), [form, saved]);
+  const dirty = useMemo(
+    () => Boolean(form && saved && (JSON.stringify(form) !== JSON.stringify(saved) || JSON.stringify(trans) !== JSON.stringify(savedTrans))),
+    [form, saved, trans, savedTrans]
+  );
 
   useEffect(() => {
     if (!dirty) return;
@@ -95,16 +163,47 @@ const SettingsPanel: React.FC = () => {
       const j = i + delta;
       if (j < 0 || j >= slides.length) return f;
       [slides[i], slides[j]] = [slides[j], slides[i]];
+      setTrans((t) => remapSlides(t, (k) => (k === i ? j : k === j ? i : k)));
       return { ...f, hero: { slides } };
     });
+
+  const removeSlide = (i: number) => {
+    setForm((f) => (f ? { ...f, hero: { slides: f.hero.slides.filter((_, j) => j !== i) } } : f));
+    setTrans((t) => remapSlides(t, (k) => (k === i ? -1 : k > i ? k - 1 : k)));
+  };
+
+  // يترجم كل ما ينقصه ترجمة في الموقع (المنتجات، الفئات، النصوص) على دفعات ويحفظه
+  const translateEverything = async () => {
+    if (dirty) return toast.info('احفظ تعديلاتك أولاً ثم أعد المحاولة');
+    const ok = await confirm({ title: 'ترجمة كل المحتوى تلقائياً؟', message: 'سيُترجم كل نص ليس له ترجمة (المنتجات والفئات ونصوص الموقع) إلى الإنجليزية والألمانية والتركية ويُحفظ مباشرة. الترجمات التي كتبتها بنفسك لن تتغير.', confirmText: 'ابدأ' });
+    if (!ok) return;
+    setBulk(true);
+    try {
+      let remaining: TranslationStatus | null = null;
+      for (let round = 0; round < 60; round++) {
+        const res = await api.admin.translateMissing();
+        remaining = res.remaining;
+        setStatus(res.remaining);
+        if (!res.remaining.projects || (!res.done.projects && !res.done.categories && !res.done.settings)) break;
+      }
+      const fresh = await api.getSettings(true);
+      loadSettings(fresh);
+      replace(fresh);
+      toast.success(remaining && remaining.projects === 0 && remaining.categories === 0 && !remaining.settings ? 'تمت ترجمة كل المحتوى' : 'تمت ترجمة جزء من المحتوى، أعد المحاولة لإكمال الباقي');
+    } catch (error) {
+      toast.error(error);
+    } finally {
+      setBulk(false);
+    }
+  };
 
   const save = async () => {
     setSaving(true);
     try {
-      const next = await api.admin.saveSettings(form);
-      setSaved(next);
-      setForm(clone(next));
+      const next = await api.admin.saveSettings({ ...form, i18n: transToStored(trans, transFields(form.hero.slides.length)) as SiteSettings['i18n'] });
+      loadSettings(next);
       replace(next);
+      api.admin.translationStatus().then(setStatus).catch(() => undefined);
       toast.success('تم حفظ إعدادات الموقع، وظهرت التعديلات للزوار');
     } catch (error) {
       toast.error(error);
@@ -195,7 +294,7 @@ const SettingsPanel: React.FC = () => {
                   <button
                     type="button"
                     disabled={form.hero.slides.length <= 1}
-                    onClick={() => setForm((f) => (f ? { ...f, hero: { slides: f.hero.slides.filter((_, j) => j !== i) } } : f))}
+                    onClick={() => removeSlide(i)}
                     className="btn-icon hover:!bg-red-50 hover:!text-red-600 dark:hover:!bg-red-950/40" aria-label="حذف الشريحة"
                   >
                     <Trash2 size={16} />
@@ -257,13 +356,44 @@ const SettingsPanel: React.FC = () => {
           </div>
           <Field label="وصف الموقع" value={form.seo.description} onChange={(v) => set('seo', 'description', v)} multiline max={300} hint="يُفضّل بين 120 و160 حرفاً" />
         </Section>
+
+        <section id="s-i18n" className="card scroll-mt-24 p-5 sm:p-6">
+          <div className="mb-5 flex items-start gap-3">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary-50 text-primary-600 dark:bg-primary-950 dark:text-primary-300"><Languages size={20} /></div>
+            <div>
+              <h2 className="text-lg font-bold">اللغات والترجمة</h2>
+              <p className="text-sm text-gray-500 dark:text-gray-400">
+                الموقع متاح بالعربية والإنجليزية والألمانية والتركية (khfdesign.cloud/en و /de و /tr). أزرار الموقع وقوائمه مترجمة جاهزة،
+                أما النصوص التي تكتبها أنت فتُترجم هنا. أي نص بلا ترجمة يظهر بالعربية.
+              </p>
+            </div>
+          </div>
+
+          <div className="mb-5 flex flex-wrap items-center gap-3 rounded-xl bg-amber-50 p-4 dark:bg-amber-950/30">
+            <div className="flex-1 text-sm">
+              <div className="font-semibold">ترجمة كل المحتوى دفعة واحدة</div>
+              {status ? (
+                <div className="mt-1 text-gray-600 dark:text-gray-300">
+                  {status.projects || status.categories || status.settings
+                    ? <>بانتظار الترجمة: {status.projects} منتج، {status.categories} فئة{status.settings ? '، ونصوص الموقع' : ''}.</>
+                    : 'كل المحتوى مترجم ✓'}
+                </div>
+              ) : <div className="mt-1 text-gray-500">يستخدم Gemini لترجمة كل ما ينقصه ترجمة، ويمكنك تعديل أي ترجمة لاحقاً.</div>}
+            </div>
+            <button type="button" onClick={translateEverything} disabled={bulk} className="btn-primary">
+              {bulk ? <Loader2 size={16} className="animate-spin" /> : <Sparkles size={16} />} {bulk ? 'جاري الترجمة...' : 'ترجمة كل المحتوى'}
+            </button>
+          </div>
+
+          <Translations title="ترجمة نصوص الموقع" fields={transFields(form.hero.slides.length)} source={sourceOf(form)} value={trans} onChange={setTrans} />
+        </section>
       </div>
 
       {/* شريط الحفظ */}
       <div className={`fixed inset-x-0 bottom-0 z-30 border-t border-gray-200 bg-white/95 backdrop-blur transition-transform dark:border-gray-800 dark:bg-gray-900/95 lg:right-64 ${dirty ? 'translate-y-0' : 'translate-y-full'}`}>
         <div className="mx-auto flex max-w-7xl items-center gap-3 px-4 py-3 sm:px-6">
           <span className="flex-1 text-sm font-medium text-amber-600 dark:text-amber-400">لديك تغييرات غير محفوظة</span>
-          <button onClick={() => saved && setForm(clone(saved))} className="btn-ghost" disabled={saving}>تراجع</button>
+          <button onClick={() => { if (saved) { setForm(clone(saved)); setTrans(savedTrans); } }} className="btn-ghost" disabled={saving}>تراجع</button>
           <button onClick={save} disabled={saving} className="btn-primary min-w-[110px]">
             {saving ? <Loader2 size={16} className="animate-spin" /> : <><Save size={16} /> حفظ</>}
           </button>

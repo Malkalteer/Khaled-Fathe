@@ -2,9 +2,12 @@ import React, { useEffect, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Layers } from 'lucide-react';
 import { Project, categoryNameOf } from '../services/api';
 import ProductCard from './ProductCard';
+import { useI18n } from '../lib/i18n';
 
 /** شريط أفقي قابل للتمرير بمنتجات من نفس الفئات */
-const SimilarProducts: React.FC<{ products: Project[]; title?: string }> = ({ products, title = 'منتجات مشابهة' }) => {
+const SimilarProducts: React.FC<{ products: Project[]; title?: string }> = ({ products, title: titleProp }) => {
+  const { t, dir, tl } = useI18n();
+  const title = titleProp || t('product.similar');
   const row = useRef<HTMLDivElement>(null);
   const [edges, setEdges] = useState({ start: true, end: false });
 
@@ -29,9 +32,9 @@ const SimilarProducts: React.FC<{ products: Project[]; title?: string }> = ({ pr
 
   if (products.length === 0) return null;
 
-  const scrollBy = (dir: 1 | -1) => {
+  const scrollBy = (d: 1 | -1) => {
     const el = row.current;
-    if (el) el.scrollBy({ left: -dir * el.clientWidth * 0.85, behavior: 'smooth' });
+    if (el) el.scrollBy({ left: (dir === 'rtl' ? -1 : 1) * d * el.clientWidth * 0.85, behavior: 'smooth' });
   };
 
   return (
@@ -43,11 +46,11 @@ const SimilarProducts: React.FC<{ products: Project[]; title?: string }> = ({ pr
         </h2>
         {products.length > 2 && (
           <div className="hidden gap-2 sm:flex">
-            <button onClick={() => scrollBy(-1)} disabled={edges.start} className="btn-icon border border-gray-200 dark:border-gray-700" aria-label="السابق">
-              <ChevronRight size={18} />
+            <button onClick={() => scrollBy(-1)} disabled={edges.start} className="btn-icon border border-gray-200 dark:border-gray-700" aria-label={t('common.previous')}>
+              <ChevronRight size={18} className="ltr:rotate-180" />
             </button>
-            <button onClick={() => scrollBy(1)} disabled={edges.end} className="btn-icon border border-gray-200 dark:border-gray-700" aria-label="التالي">
-              <ChevronLeft size={18} />
+            <button onClick={() => scrollBy(1)} disabled={edges.end} className="btn-icon border border-gray-200 dark:border-gray-700" aria-label={t('common.next')}>
+              <ChevronLeft size={18} className="ltr:rotate-180" />
             </button>
           </div>
         )}
@@ -55,7 +58,7 @@ const SimilarProducts: React.FC<{ products: Project[]; title?: string }> = ({ pr
       <div ref={row} className="-mx-4 flex snap-x snap-mandatory gap-4 overflow-x-auto px-4 pb-4" style={{ scrollbarWidth: 'thin' }}>
         {products.map((p, i) => (
           <div key={p._id} className="w-[72%] shrink-0 snap-start sm:w-[280px]">
-            <ProductCard project={p} index={i} categoryName={categoryNameOf(p)} />
+            <ProductCard project={p} index={i} categoryName={tl(typeof p.category === 'object' ? p.category : null, 'name') || categoryNameOf(p)} />
           </div>
         ))}
       </div>

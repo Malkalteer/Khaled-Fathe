@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api, Review } from '../services/api';
 import { useAuth } from '../context/AuthContext';
+import { useI18n } from '../lib/i18n';
 
 const StarFilled = ({ className = 'w-4 h-4' }: { className?: string }) => (
   <svg className={className} viewBox="0 0 20 20" fill="currentColor" xmlns="http://www.w3.org/2000/svg" aria-hidden>
@@ -30,12 +31,13 @@ const Evaluation: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const navigate = useNavigate();
+  const { t } = useI18n();
 
   useEffect(() => {
     setLoading(true);
     api.getReviews()
       .then((arr) => setReviews(Array.isArray(arr) ? arr : []))
-      .catch(() => setError('تعذر تحميل التعليقات'))
+      .catch(() => setError(t('reviews.loadFailed')))
       .finally(() => setLoading(false));
   }, []);
 
@@ -46,14 +48,14 @@ const Evaluation: React.FC = () => {
       <div className="max-w-6xl mx-auto px-4">
         <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-6 mb-8">
           <div>
-            <h3 className="text-2xl font-bold text-gray-900 dark:text-white">تقييم العملاء</h3>
-            <p className="text-gray-500 dark:text-gray-400 mt-1">آراء حقيقية وتجارب نفذناها لعملائنا.</p>
+            <h3 className="text-2xl font-bold text-gray-900 dark:text-white">{t('reviews.title')}</h3>
+            <p className="text-gray-500 dark:text-gray-400 mt-1">{t('reviews.subtitle')}</p>
           </div>
           <div className="flex items-center gap-4">
             <div className="text-4xl font-extrabold text-gray-900 dark:text-white">{avg || '—'}</div>
             <div>
               {renderStars(Math.round(avg))}
-              <div className="text-sm text-gray-500 dark:text-gray-400 mt-1 text-right">({reviews.length} مراجعات)</div>
+              <div className="text-sm text-gray-500 dark:text-gray-400 mt-1 text-start">({t('reviews.count', { n: reviews.length })})</div>
             </div>
           </div>
         </div>
@@ -63,14 +65,14 @@ const Evaluation: React.FC = () => {
               className="bg-primary-500 text-white px-6 py-2 rounded-md text-lg hover:opacity-90"
               onClick={() => navigate('/add-review')}
             >
-              إضافة تعليق وتقييم
+              {t('reviews.add')}
             </button>
           ) : (
-            <button className="text-primary-600 dark:text-primary-400 text-lg hover:underline" onClick={() => navigate('/login')}>سجّل الدخول لإضافة تعليقك وتقييمك</button>
+            <button className="text-primary-600 dark:text-primary-400 text-lg hover:underline" onClick={() => navigate('/login')}>{t('reviews.loginToAdd')}</button>
           )}
         </div>
         {loading ? (
-          <div className="text-center text-gray-500 dark:text-gray-400">جاري تحميل التعليقات...</div>
+          <div className="text-center text-gray-500 dark:text-gray-400">{t('reviews.loading')}</div>
         ) : error ? (
           <div className="text-center text-red-500">{error}</div>
         ) : (

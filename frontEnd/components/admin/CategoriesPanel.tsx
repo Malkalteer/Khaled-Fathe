@@ -6,6 +6,9 @@ import { Modal, useConfirm } from '../ui/Dialog';
 import { useToast } from '../ui/Toast';
 import { useAdmin } from './AdminDashboard';
 import { EmptyState, PageHeader, SingleImageUpload, Skeleton } from './ui';
+import Translations, { TransField, TransValues, emptyTrans, transFromStored, transToStored } from './Translations';
+
+const TRANS_FIELDS: TransField[] = [{ key: 'name', label: 'اسم الفئة', max: 80 }];
 
 const CategoriesPanel: React.FC = () => {
   const [categories, setCategories] = useState<Category[]>([]);
@@ -15,6 +18,7 @@ const CategoriesPanel: React.FC = () => {
   const [open, setOpen] = useState(false);
   const [name, setName] = useState('');
   const [image, setImage] = useState('');
+  const [trans, setTrans] = useState<TransValues>(emptyTrans);
   const [saving, setSaving] = useState(false);
   const [dragId, setDragId] = useState<string | null>(null);
   const [overId, setOverId] = useState<string | null>(null);
@@ -41,6 +45,7 @@ const CategoriesPanel: React.FC = () => {
     setEditing(cat);
     setName(cat?.name || '');
     setImage(cat?.image || '');
+    setTrans(transFromStored(cat?.i18n, TRANS_FIELDS));
     setOpen(true);
   };
 
@@ -59,11 +64,11 @@ const CategoriesPanel: React.FC = () => {
     setSaving(true);
     try {
       if (editing) {
-        const updated = await api.admin.updateCategory({ ...editing, name: name.trim(), image });
+        const updated = await api.admin.updateCategory({ ...editing, name: name.trim(), image, i18n: transToStored(trans, TRANS_FIELDS) as Category['i18n'] });
         setCategories((list) => list.map((c) => (c._id === editing._id ? updated : c)));
         toast.success('تم تحديث الفئة');
       } else {
-        const created = await api.admin.createCategory({ name: name.trim(), image });
+        const created = await api.admin.createCategory({ name: name.trim(), image, i18n: transToStored(trans, TRANS_FIELDS) as Category['i18n'] });
         setCategories((list) => [created, ...list]);
         toast.success('تمت إضافة الفئة');
       }
@@ -204,6 +209,7 @@ const CategoriesPanel: React.FC = () => {
               }
             }}
           />
+          <Translations fields={TRANS_FIELDS} source={{ name }} value={trans} onChange={setTrans} />
         </form>
       </Modal>
     </div>
