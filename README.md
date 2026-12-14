@@ -80,7 +80,9 @@ bash /var/www/khfdesign/deploy/deploy.sh
 
 السكربت يسحب التعديلات، ويثبّت الحزم، ويبني الواجهة، ويعيد تشغيل `khfdesign-api` في pm2.
 
-إعدادات nginx موجودة في `deploy/nginx-khfdesign.conf`.
+إعدادات nginx موجودة في `deploy/nginx-khfdesign.conf` (مرجع فقط، لا يُنسخ تلقائياً).
+
+> ⚠️ السيرفر مشترك مع مواقع أخرى: اقرأ [SERVER.md](SERVER.md) قبل أي تعديل على السيرفر أو Nginx.
 
 ### تعدد اللغات (العربية / English / Deutsch / Türkçe)
 
