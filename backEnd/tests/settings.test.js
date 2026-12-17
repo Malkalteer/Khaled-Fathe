@@ -42,3 +42,24 @@ describe('site settings', () => {
     expect(pub.hero.slides[0].title).toBe('عرض خاص');
   });
 });
+
+describe('SEO', () => {
+  const { inject } = require('../services/seoIndex');
+  const { sanitize, DEFAULTS } = require('../services/settings');
+
+  test('empty title/description fall back to the defaults', () => {
+    const out = sanitize({ seo: { title: '', description: '  ' } });
+    expect(out.seo).toEqual(DEFAULTS.seo);
+    expect(DEFAULTS.seo.title).toMatch(/KHF/);
+  });
+
+  test('index.html gets the saved title and description (escaped)', () => {
+    const html = '<head>\n<meta name="description" content="old">\n<title>Old</title>\n</head>';
+    const out = inject(html, { title: 'KHF "Design" <1>', description: 'وصف & تفاصيل' });
+    expect(out).toContain('<title>KHF &quot;Design&quot; &lt;1&gt;</title>');
+    expect(out).toContain('<meta name="description" content="وصف &amp; تفاصيل">');
+    expect(out).toContain('<meta property="og:title" content="KHF &quot;Design&quot; &lt;1&gt;">');
+    expect(out).toContain('<meta property="og:description" content="وصف &amp; تفاصيل">');
+    expect(inject(out, { title: 'A', description: 'B' }).match(/og:title/g)).toHaveLength(1);
+  });
+});

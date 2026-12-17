@@ -14,6 +14,8 @@ const start = async () => {
     await connectDB();
     await runMigrations();
     await seedAdmin();
+    // عنوان ووصف الموقع داخل index.html (بعد كل نشر يُعاد بناء الملف)
+    require("./services/seoIndex").applySeo(await require("./services/settings").getSettings());
     app.listen(PORT, () => console.log(`Server running on port ${PORT}`));
   } catch (error) {
     console.error("Failed to start server:", error.message || error);

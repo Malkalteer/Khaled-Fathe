@@ -52,6 +52,8 @@ export const redirectToPreferredLanguage = (): boolean => {
   }
   if (langFromPath(pathname) !== DEFAULT_LANG) return false;
   if (pathname.startsWith('/admin')) return false;
+  // محركات البحث (Googlebot يتصفح بالإنجليزية): لا نحوّلها أبداً، وإلا اعتبرت الصفحة الرئيسية تحويلاً إلى /en
+  if (/bot|crawl|spider|slurp|facebookexternalhit|whatsapp|telegram|preview|lighthouse/i.test(navigator.userAgent)) return false;
   const saved = readSaved();
   let target: Lang | null = saved;
   if (!target) {
