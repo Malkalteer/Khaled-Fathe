@@ -33,8 +33,8 @@ const DEFAULTS = Object.freeze({
     copyright: 'KHF DESIGNS للتصميم الداخلي. جميع الحقوق محفوظة.',
   },
   seo: {
-    title: 'المهندس خالد | تصميم وديكور',
-    description: 'المهندس خالد - تصميم هندسي وتنفيذ CNC للخشب والرخام والأكريليك، ديكورات وأثاث بدقة عالية. اطلب عرض سعر الآن.',
+    title: 'KHF Designs | المهندس خالد فتحي - تصميم وتنفيذ CNC',
+    description: 'KHF Designs - المهندس خالد فتحي: تصميم هندسي وتنفيذ CNC للخشب والرخام والأكريليك، ديكورات وأثاث بدقة عالية. اطلب عرض سعر الآن.',
   },
 });
 
@@ -69,6 +69,9 @@ const sanitize = (input = {}) => {
   out.contact.whatsapp = digits;
   if (out.contact.email && !validator.isEmail(out.contact.email)) throw new HttpError(400, 'البريد الإلكتروني غير صالح');
   if (!out.whatsapp.greeting) out.whatsapp.greeting = DEFAULTS.whatsapp.greeting;
+  // عنوان ووصف فارغان يُخفيان الموقع من نتائج البحث؛ نستخدم الافتراضي بدلاً منهما
+  if (!out.seo.title) out.seo.title = DEFAULTS.seo.title;
+  if (!out.seo.description) out.seo.description = DEFAULTS.seo.description;
 
   const slides = Array.isArray(input?.hero?.slides) ? input.hero.slides : DEFAULTS.hero.slides;
   if (slides.length < 1 || slides.length > 6) throw new HttpError(400, 'عدد شرائح الواجهة يجب أن يكون من 1 إلى 6');
@@ -113,6 +116,7 @@ exports.saveSettings = async (input) => {
   await SiteSettings.findByIdAndUpdate('site', { data: clean }, { upsert: true, setDefaultsOnInsert: true });
   cache = clean;
   cacheAt = Date.now();
+  require('./seoIndex').applySeo(clean);
   return clean;
 };
 
